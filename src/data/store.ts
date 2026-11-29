@@ -308,6 +308,12 @@ function withPaidAt(draft: OrderDraft, before: Order | undefined, now: string): 
   return before?.paidAt ? { ...rest, notPaid: false, paidAt: before.paidAt } : { ...rest, notPaid: false };
 }
 
+/** Saves the seller's note on an order and whether the invoice and receipt show it (Order summary). */
+export function saveNote(order: Order, note: string, onDocs: boolean) {
+  const text = note.trim();
+  save('orders', { ...order, note: text || undefined, noteOnDocs: text && onDocs ? true : undefined });
+}
+
 /** Ticks "Make an invoice" on an order already placed (Order summary). */
 export function makeInvoice(order: Order, buyer: { name: string; address: string }) {
   save('orders', { ...order, invoice: true, buyer });

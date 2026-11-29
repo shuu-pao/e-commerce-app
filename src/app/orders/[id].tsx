@@ -10,9 +10,10 @@ import { formatPeso } from '@/domain/money';
 import type { Order } from '@/domain/types';
 import { paymentLabel } from '@/domain/types';
 import { useAppState, useEventName } from '@/data/hooks';
-import { cartEditOrder, makeInvoice, remove } from '@/data/store';
+import { cartEditOrder, makeInvoice, remove, saveNote } from '@/data/store';
 import { syncEnabled } from '@/data/sync';
 import { Button } from '@/ui/Button';
+import { Checkbox } from '@/ui/Checkbox';
 import { ConfirmDialog } from '@/ui/ConfirmDialog';
 import { Field } from '@/ui/Field';
 import { OrderLines } from '@/ui/OrderLines';
@@ -103,6 +104,8 @@ export default function OrderSummary() {
         </Card>
       ) : null}
 
+      <NoteCard key={order.id + '-note'} order={order} />
+
       <InvoiceCard key={order.id + (order.invoice ? '-invoice' : '')} order={order} onOpen={openDoc} />
 
       <View style={styles.actions}>
@@ -172,6 +175,37 @@ function PlacedBox({ order, title, total, changeDue, onNew }: { order: Order; ti
   );
 }
 
+/** The seller's own note: on the order and in All orders; on the invoice and receipt only if she switches it on. */
+function NoteCard({ order }: { order: Order }) {
+  const [editing, setEditing] = useState(false);
+  const [text, setText] = useState(order.note ?? '');
+  const [onDocs, setOnDocs] = useState(!!order.noteOnDocs);
+  if (!editing) {
+    return order.note ? (
+      <Card>
+        <View style={styles.noteHead}>
+          <Txt variant="label" style={{ flex: 1 }}>Note</Txt>
+          <Button label="Edit note" variant="ghost" icon="create-outline" onPress={() => { setText(order.note ?? ''); setOnDocs(!!order.noteOnDocs); setEditing(true); }} />
+        </View>
+        <Txt color={colors.ink}>{order.note}</Txt>
+        {order.invoice ? <Txt variant="small">{order.noteOnDocs ? 'Shows on the invoice and receipt.' : 'Only you see it: not on the invoice or receipt.'}</Txt> : null}
+      </Card>
+    ) : (
+      <Button label="Add a note" variant="ghost" icon="add" onPress={() => setEditing(true)} style={styles.makeInvoice} />
+    );
+  }
+  return (
+    <Card>
+      <Field label="Note" value={text} onChangeText={setText} multiline autoFocus placeholder="Like: GCash ref 4021, picks up Sunday" />
+      {order.invoice && text.trim() ? <Checkbox label="Show on invoice and receipt" value={onDocs} onChange={setOnDocs} /> : null}
+      <View style={styles.actions}>
+        <Button label="Save note" onPress={() => { saveNote(order, text, onDocs); setEditing(false); }} style={styles.grow} />
+        <Button label="Cancel" variant="ghost" onPress={() => setEditing(false)} />
+      </View>
+    </Card>
+  );
+}
+
 /** The Invoice and Payment receipt of an order with "Make an invoice" ticked, or a way to tick it now. */
 function InvoiceCard({ order, onOpen }: { order: Order; onOpen: (kind: 'invoice' | 'receipt') => void }) {
   const [open, setOpen] = useState(false);
@@ -231,4 +265,5 @@ const styles = StyleSheet.create({
   grow: { flexGrow: 1, flexBasis: 200 },
   delete: { alignSelf: 'center' },
   makeInvoice: { alignSelf: 'flex-start', marginLeft: -8 },
+  noteHead: { flexDirection: 'row', alignItems: 'center', marginVertical: -8 },
 });

@@ -77,6 +77,9 @@ function CheckoutForm() {
   const [cashText, setCashText] = useState(opened?.cashReceived ? centsToInput(opened.cashReceived) : '');
   // "Make an invoice for this buyer" (client, round 6): only for the buyers who ask for one.
   const [invoice, setInvoice] = useState(opened?.invoice ?? false);
+  const [note, setNote] = useState(opened?.note ?? '');
+  // "Show on invoice and receipt" (client, round 8): off unless she switches it on for this order.
+  const [noteOnDocs, setNoteOnDocs] = useState(opened?.noteOnDocs ?? false);
   const [notPaidChoice, setNotPaid] = useState(pay ? false : opened ? !!opened.notPaid : true);
   const [tried, setTried] = useState(false);
 
@@ -121,6 +124,8 @@ function CheckoutForm() {
     buyer: needsBuyer ? { name: buyerName.trim(), address: address.trim() } : null,
     invoice,
     notPaid,
+    note: note.trim() || undefined,
+    noteOnDocs: invoice && note.trim() && noteOnDocs ? true : undefined,
   };
   const problems = [
     ...checkoutProblems(draft),
@@ -160,6 +165,8 @@ function CheckoutForm() {
       <Button label="Back to the cart" variant="ghost" icon="chevron-back" onPress={() => router.navigate('/sell')} style={styles.backLink} />
       <OrderLines lines={cart.lines} />
       <Row label="Total order" value={`${t.pieces} ${t.pieces === 1 ? 'piece' : 'pieces'}`} />
+      <Field label="Note" value={note} onChangeText={setNote} multiline placeholder="Like: GCash ref 4021, picks up Sunday" />
+      {invoice && note.trim() ? <Checkbox label="Show on invoice and receipt" value={noteOnDocs} onChange={setNoteOnDocs} /> : null}
     </View>
   );
 

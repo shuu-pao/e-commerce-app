@@ -112,7 +112,8 @@ test('csv: Excel-ready with quoting', () => {
   const csv = ordersToCsv([order({ buyer: { name: 'Ana "AJ" Reyes', address: 'Lahug, Cebu' } })], () => 'Online');
   assert.ok(csv.startsWith('﻿Order,Date,'));
   assert.match(csv, /#0001,2026-10-18,/);
-  assert.match(csv, /"Ana ""AJ"" Reyes","Lahug, Cebu",Paid\r\n$/);
+  assert.match(csv, /"Ana ""AJ"" Reyes","Lahug, Cebu",Paid,\r\n$/);
+  assert.match(ordersToCsv([order({ note: 'QR ref 7731, holds pink' })], () => ''), /,Paid,"QR ref 7731, holds pink"\r\n$/, 'the note is the last column');
   assert.match(csv, /2 × Daisy claw clip \(Yellow\)/);
 });
 
@@ -209,6 +210,12 @@ test('search: orders by number or buyer name', () => {
   assert.ok(!matchesOrder(ana, 'bea'));
   assert.ok(!matchesOrder(walkIn, 'ana'));
   assert.ok(matchesOrder(walkIn, ''));
+  // Notes are searched too (round 8): payment references, "restock", …
+  const noted = { number: 7, buyer: null, note: 'GCash ref 4021, restock yellow' };
+  assert.ok(matchesOrder(noted, 'ref 4021'));
+  assert.ok(matchesOrder(noted, 'RESTOCK'));
+  assert.ok(!matchesOrder(noted, 'pink'));
+  assert.ok(matchesOrder(noted, '7'), 'a number still means the order number');
 });
 
 test('dates: short ranges for filter buttons', () => {

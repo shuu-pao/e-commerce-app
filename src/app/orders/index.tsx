@@ -4,11 +4,11 @@ import { FlatList, Pressable, StyleSheet, TextInput, useWindowDimensions, View }
 
 import { daysOverdue, formatOrderNumber, totals, unpaidFirst, unpaidNote } from '@/domain/checkout';
 import { ordersToCsv } from '@/domain/csv';
-import { addDays, dateKey, formatDateTime, formatRange } from '@/domain/dates';
+import { addDays, dateKey, formatDateTime, formatRange, formatTime } from '@/domain/dates';
 import { formatPeso } from '@/domain/money';
-import { filterOrders, summarize } from '@/domain/reports';
+import { byPayment, filterOrders, summarize } from '@/domain/reports';
 import { matchesOrder } from '@/domain/search';
-import type { Order } from '@/domain/types';
+import type { Order, PaymentMethod } from '@/domain/types';
 import { paymentLabel } from '@/domain/types';
 import { useAppState, useEventName, useLive } from '@/data/hooks';
 import { syncEnabled } from '@/data/sync';
@@ -17,11 +17,15 @@ import { Button } from '@/ui/Button';
 import { Choice } from '@/ui/Choice';
 import { DateField } from '@/ui/DateField';
 import { Icon } from '@/ui/Icon';
+import { pressedState } from '@/ui/a11y';
+import { PAY_COLORS, PayChip } from '@/ui/PayChip';
 import { Empty } from '@/ui/Screen';
 import { MENU_WIDTH } from '@/ui/Sidebar';
 import { RowsSkeleton, useFirstDownload } from '@/ui/Skeleton';
 import { colors, fonts, radius, touch, WIDE } from '@/ui/theme';
 import { Txt } from '@/ui/Txt';
+
+const shortDate = new Intl.DateTimeFormat('en-PH', { month: 'short', day: 'numeric' });
 
 /** Event filter values besides the events' own ids (which are UUIDs, so these can't clash). */
 const ALL_EVENTS = 'all';
@@ -38,6 +42,8 @@ export default function Orders() {
   const [eventId, setEventId] = useState<string>(ALL_EVENTS);
   const [notice, setNotice] = useState<string | null>(null);
   const [query, setQuery] = useState('');
+  // Tapping a payment total shows only the orders paid that way, to match QR payments after an event (round 8).
+  const [method, setMethod] = useState<PaymentMethod | null>(null);
   // On a phone the filters fold into one row of small buttons (design review 11); these open them.
   const [open, setOpen] = useState<'dates' | 'event' | null>(null);
   const firstDownload = useFirstDownload();
@@ -56,7 +62,8 @@ export default function Orders() {
       (searching ? filterOrders(all, { eventId: event }) : filterOrders(all, { range: { from, to }, eventId: event })).filter((o) => !o.notPaid && found(o)),
     ];
   }, [orders, from, to, eventId, query, searching]);
-  const shown = useMemo(() => [...unpaid, ...paid], [unpaid, paid]);
+  const byMethod = useMemo(() => byPayment(paid), [paid]);
+  const shown = useMemo(() => (method ? paid.filter((o) => o.payments.some((p) => p.method === method)) : [...unpaid, ...paid]), [unpaid, paid, method]);
   const s = summarize(paid);
   const owed = summarize(unpaid);
 
@@ -84,9 +91,9 @@ export default function Orders() {
             <TextInput
               value={query}
               onChangeText={setQuery}
-              placeholder="Order number or buyer"
+              placeholder="Order number, buyer or note"
               placeholderTextColor={colors.muted}
-              accessibilityLabel="Search orders by number or buyer"
+              accessibilityLabel="Search orders by number, buyer or note"
               autoCorrect={false}
               style={styles.searchInput}
             />
@@ -136,6 +143,32 @@ export default function Orders() {
             {s.orders} paid {s.orders === 1 ? 'order' : 'orders'} · {s.pieces} {s.pieces === 1 ? 'piece' : 'pieces'} · <Txt weight="bold">{formatPeso(s.sales)}</Txt>
             {owed.orders ? <Txt color={colors.accent} weight="semibold">{`  ·  ${owed.orders} not paid yet (${formatPeso(owed.sales)})`}</Txt> : null}
           </Txt>
+          {byMethod.length ? (
+            <View style={styles.payTotals}>
+              {byMethod.map((m) => {
+                const on = method === m.method;
+                const c = PAY_COLORS[m.method];
+                const n = paid.filter((o) => o.payments.some((p) => p.method === m.method)).length;
+                return (
+                  <Pressable
+                    key={m.method}
+                    accessibilityRole="button"
+                    {...pressedState(on)}
+                    onPress={() => setMethod(on ? null : m.method)}
+                    style={({ hovered }) => [styles.payTotal, { borderColor: on ? c.dot : colors.line, backgroundColor: on ? c.bg : hovered ? colors.surface : colors.white }]}
+                  >
+                    <View style={styles.payTotalHead}>
+                      <View style={[styles.payDot, { backgroundColor: c.dot }]} />
+                      <Txt weight="semibold" color={c.ink}>{paymentLabel(m.method)}</Txt>
+                    </View>
+                    <Txt weight="bold" style={styles.payAmount}>{formatPeso(m.amount)}</Txt>
+                    <Txt variant="small">{n} {n === 1 ? 'order' : 'orders'}</Txt>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ) : null}
+          {method ? <Txt variant="small">Showing only orders paid by {paymentLabel(method)}. Tap it again to show all.</Txt> : null}
           {table && shown.length ? (
             <View style={[styles.row, styles.headRow]}>
               <Txt variant="label" style={styles.cNo}>Order</Txt>
@@ -143,7 +176,8 @@ export default function Orders() {
               <Txt variant="label" style={styles.cWhen}>Date & time</Txt>
               <Txt variant="label" style={styles.cItems}>Items</Txt>
               <Txt variant="label" style={styles.cPay}>Payment</Txt>
-              <Txt variant="label" style={styles.cDisc}>Discount</Txt>
+              <Txt variant="label" style={styles.cNote}>Notes</Txt>
+              <Txt variant="label" numberOfLines={1} style={styles.cDisc}>Discount</Txt>
               <Txt variant="label" style={styles.cTotal}>Total</Txt>
               <View style={styles.cArrow} />
             </View>
@@ -173,7 +207,11 @@ function SmallFilter({ label, open, onPress }: { label: string; open: boolean; o
 
 function OrderRow({ order, table, today, unsynced, eventName }: { order: Order; table: boolean; today: string; unsynced: boolean; eventName: string }) {
   const t = totals(order);
-  const pay = order.notPaid ? 'Not paid' : order.payments.map((p) => paymentLabel(p.method)).join(' + ');
+  const chips = order.notPaid ? (
+    <Txt color={colors.accent} weight="semibold">Not paid</Txt>
+  ) : (
+    order.payments.map((p, i) => <PayChip key={i} method={p.method} />)
+  );
   const late = order.notPaid && daysOverdue(order, today) > 0;
   const disc = t.discount ? (order.discount.kind === 'percent' ? `${order.discount.percent}%` : formatPeso(t.discount)) : '—';
   const open = () => router.push({ pathname: '/orders/[id]', params: { id: order.id } });
@@ -192,11 +230,13 @@ function OrderRow({ order, table, today, unsynced, eventName }: { order: Order; 
         {no}
         <Txt style={styles.cBuyer} numberOfLines={1} color={order.buyer?.name ? colors.ink : colors.muted}>{order.buyer?.name || '—'}</Txt>
         <View style={[styles.cWhen, styles.whenCell]}>
-          <Txt color={colors.body}>{formatDateTime(order.createdAt)}</Txt>
+          <Txt color={colors.body}>{shortDate.format(new Date(order.createdAt))}</Txt>
+          <Txt variant="small">{formatTime(order.createdAt)}</Txt>
           {due}
         </View>
         <Txt style={styles.cItems}>{t.pieces}</Txt>
-        <Txt style={styles.cPay} numberOfLines={1} color={order.notPaid ? colors.accent : undefined} weight={order.notPaid ? 'semibold' : undefined}>{pay}</Txt>
+        <View style={[styles.cPay, styles.payCell]}>{chips}</View>
+        <Txt style={styles.cNote} numberOfLines={2} variant="small" color={order.note ? colors.body : colors.muted}>{order.note || '—'}</Txt>
         <Txt color={colors.body} style={styles.cDisc}>{disc}</Txt>
         <Txt weight="semibold" style={styles.cTotal}>{formatPeso(t.total)}</Txt>
         <Icon name="chevron-forward" size={18} color={colors.muted} style={styles.cArrow} />
@@ -215,7 +255,16 @@ function OrderRow({ order, table, today, unsynced, eventName }: { order: Order; 
       </View>
       {due ? <View style={styles.dueRow}>{due}</View> : null}
       <Txt variant="small">{formatDateTime(order.createdAt)} · {eventName}</Txt>
-      <Txt variant="small">{t.pieces} {t.pieces === 1 ? 'piece' : 'pieces'} · {pay}{t.discount ? ` · ${disc} off` : ''}</Txt>
+      <View style={styles.cardPay}>
+        {chips}
+        <Txt variant="small">{t.pieces} {t.pieces === 1 ? 'piece' : 'pieces'}{t.discount ? ` · ${disc} off` : ''}</Txt>
+      </View>
+      {order.note ? (
+        <View style={styles.cardNote}>
+          <Icon name="create-outline" size={14} color={colors.muted} />
+          <Txt variant="small" numberOfLines={1} style={{ flex: 1 }}>{order.note}</Txt>
+        </View>
+      ) : null}
     </Pressable>
   );
 }
@@ -240,15 +289,24 @@ const styles = StyleSheet.create({
   headRow: { minHeight: 40, backgroundColor: colors.surface, borderTopLeftRadius: radius.md, borderTopRightRadius: radius.md },
   hover: { backgroundColor: colors.surface },
   noCell: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  cNo: { width: 110 },
-  cBuyer: { width: 130 },
-  cWhen: { flex: 1, minWidth: 0 },
+  cNo: { width: 96 },
+  cBuyer: { width: 116 },
+  cWhen: { width: 96 },
+  cNote: { flex: 1, minWidth: 0 },
+  payCell: { flexDirection: 'row', flexWrap: 'wrap', gap: 4 },
+  cardPay: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
+  cardNote: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  payTotals: { flexDirection: 'row', flexWrap: 'wrap', gap: 10 },
+  payTotal: { flexGrow: 1, flexBasis: 140, gap: 2, paddingVertical: 10, paddingHorizontal: 14, borderRadius: radius.md, borderWidth: 1.5 },
+  payTotalHead: { flexDirection: 'row', alignItems: 'center', gap: 6 },
+  payDot: { width: 8, height: 8, borderRadius: 4 },
+  payAmount: { fontSize: 18, lineHeight: 24, fontVariant: ['tabular-nums'] },
   cArrow: { width: 18 },
   cItems: { width: 50, textAlign: 'right' },
-  cPay: { width: 120 },
-  cDisc: { width: 70, textAlign: 'right' },
+  cPay: { width: 128 },
+  cDisc: { width: 78, textAlign: 'right' },
   cTotal: { width: 100, textAlign: 'right', fontVariant: ['tabular-nums'] },
-  whenCell: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
+  whenCell: { gap: 2, paddingVertical: 8, alignItems: 'flex-start' },
   dueRow: { flexDirection: 'row' },
   duePill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: colors.warnBg, color: colors.warnInk, fontSize: 12, lineHeight: 16, overflow: 'hidden' },
   latePill: { backgroundColor: colors.accentSoft, color: colors.accent },
