@@ -110,6 +110,10 @@ export interface Order extends BaseRecord {
   notPaid?: boolean;
   /** When it was marked paid. Orders paid at checkout leave it out: they were paid when placed. */
   paidAt?: string;
+  /** The seller's own note on the order (client, round 8). On the documents only with noteOnDocs. */
+  note?: string;
+  /** Print the note on the Invoice and Payment receipt (round 8: a switch per order, off unless she turns it on). */
+  noteOnDocs?: boolean;
 }
 
 /** A bank or e-wallet account the invoice asks the buyer to pay into. */

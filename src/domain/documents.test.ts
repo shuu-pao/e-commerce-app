@@ -74,8 +74,9 @@ test('invoice: billed to, pay-by date, discount and delivery lines, accounts and
   assert.deepEqual([doc.partyName, ...doc.partyLines], ['Maria Santos', 'Banilad', 'Cebu City']);
   assert.deepEqual(doc.lines[0], { description: '250 - hairclip', detail: 'Pink - candy glitter', unitPrice: '₱ 250.00', qty: '2', total: '₱ 500.00' });
   assert.deepEqual(doc.sums.map((s) => `${s.label} ${s.value}`), [
-    'Subtotal ₱ 880.00', 'Discount (10%) − ₱ 88.00', 'Delivery fee ₱ 120.00', 'Total ₱ 912.00',
+    'Total items 3 pcs', 'Subtotal ₱ 880.00', 'Discount (10%) − ₱ 88.00', 'Delivery fee ₱ 120.00', 'Total ₱ 912.00',
   ]);
+  assert.equal(doc.note, null, 'no note unless she switches it on');
   assert.deepEqual(doc.accounts, [{ bank: 'GCash', lines: ['Account name: Shop Owner', 'Account no.: 0917 000 0000'] }], 'an account left empty stays off');
   assert.ok(doc.qr);
   assert.equal(doc.stamp, null);
@@ -94,7 +95,7 @@ test('receipt: each payment, cash received and change, PAID, signature', () => {
   assert.equal(doc.partyLabel, 'Received from');
   assert.deepEqual(doc.partyLines, []);
   assert.deepEqual(doc.sums.map((s) => `${s.label} ${s.value}`), [
-    'Total ₱ 1,400.00', 'Paid by cash ₱ 900.00', 'Cash received ₱ 1,000.00', 'Change ₱ 100.00', 'Paid by GCash ₱ 500.00',
+    'Total items 1 pc', 'Total ₱ 1,400.00', 'Paid by cash ₱ 900.00', 'Cash received ₱ 1,000.00', 'Change ₱ 100.00', 'Paid by GCash ₱ 500.00',
   ]);
   assert.equal(doc.stamp, 'PAID');
   assert.equal(doc.signature, 'Shop Owner, caracebu');
@@ -105,6 +106,12 @@ test('receipt: each payment, cash received and change, PAID, signature', () => {
   assert.deepEqual(buildDocument('invoice', later, shop()).meta.map((m) => m.label), ['Invoice no.', 'Date']);
 });
 
+test('note: on the documents only with the switch on', () => {
+  assert.equal(buildDocument('invoice', order({ note: 'Ship after Dec 3' }), shop()).note, null);
+  assert.equal(buildDocument('receipt', order({ note: '  Ship after Dec 3 ', noteOnDocs: true }), shop()).note, 'Ship after Dec 3');
+  assert.equal(buildDocument('invoice', order({ note: '  ', noteOnDocs: true }), shop()).note, null, 'an empty note prints nothing');
+});
+
 test('shop details: what is still missing', () => {
   assert.deepEqual(shopGaps(emptyShop()), ['your name, phone number and address', 'your payment accounts']);
   assert.deepEqual(shopGaps(shop()), []);
@@ -113,9 +120,9 @@ test('shop details: what is still missing', () => {
 
 test('csv: not-paid orders say so', () => {
   const csv = ordersToCsv([order()], () => 'Online');
-  assert.ok(csv.split('\r\n')[0].endsWith(',Status'));
-  assert.ok(csv.split('\r\n')[1].endsWith(',Not paid'));
-  assert.ok(ordersToCsv([order({ notPaid: false })], () => '').split('\r\n')[1].endsWith(',Paid'));
+  assert.ok(csv.split('\r\n')[0].endsWith(',Status,Note'));
+  assert.ok(csv.split('\r\n')[1].endsWith(',Not paid,'));
+  assert.ok(ordersToCsv([order({ notPaid: false })], () => '').split('\r\n')[1].endsWith(',Paid,'));
 });
 
 test('pdf: one page, the picture filling it, offsets that readers can follow', () => {

@@ -98,12 +98,23 @@ new session won't know it, so record it here in the same turn.
   and a receipt on her iPad (picture and PDF; WebKit and the share sheet
   are untested).
 
-- **Design review answered by the client and built (2026-11-23), merged
-  into `main` and pushed, not deployed yet**: what she picked is under "Design review
+- **Design review answered by the client and built (2026-11-23),
+  deployed 2026-11-24**: what she picked is under "Design review
   answers" below, how it was built under Build notes ("Design review
-  build"). **To deploy: re-run the migration in Supabase first** (the
-  catalog's "Low on stock" moves from 5 to 3 pieces in
-  `public.stock_status()`), then `npm run build:web` and deploy.
+  build"). The migration was re-run in Supabase first (the catalog's
+  "Low on stock" moved from 5 to 3 pieces in `public.stock_status()`),
+  and the live page serves the new build. Owner devices switch to it the
+  next time the app opens (or with Reload). Next: the client tries it on
+  her iPad (WebKit and a real iPad are untested).
+- **Round 8 requests answered by the client and built (2026-11-29),
+  on branch `round-8-requests`, not committed, not deployed**: her answers
+  are under "Round 8 answers" below, how it was built under Build notes
+  ("Round 8 build"). No migration change (the note is a new optional field
+  of an order record). Requests page with before/after screenshots:
+  https://claude.ai/artifact/H1vfc7foTJKXJMg5mEmn41. Its "After" shots
+  came from a prototype on branch `preview/client-requests-4` (worktree
+  `../e-commerce-app-preview`, never pushed); the worktree and branch can
+  be deleted once `round-8-requests` is merged.
 - **Design review proposal (2026-11-22)**:
   https://claude.ai/artifact/VQowzecVQs85knKURZcwPT. 15 before/after
   proposals (checkout fits one screen, quick cash amounts, change first on
@@ -187,7 +198,47 @@ iPhones honour, but iPadOS has no number pad and shows the full keyboard
 on its numbers page; only an in-app keypad could do it, and the developer
 dropped the idea.
 
+## Round 8 answers (client, 2026-11-29; built the same day)
+
+1. Total items: option B, a "Total items  N pcs" line above the money
+   lines, on both the Invoice and the Payment receipt.
+2. Payment colours: Cash green, GCash blue, QR code purple, **BPI red**
+   (she changed BPI from gold).
+3. Payment total boxes above All orders: keep them; tapping one shows
+   only the orders paid that way.
+4. Notes: her own: a switch per order, "Show on invoice and receipt"
+   (off unless she turns it on). Developer default: the switch shows only
+   on orders with an invoice, since only they have documents.
+5. Home: her own: keep Home's sections as they were (tiles on top, Best
+   sellers today bottom left) and put the sales chart bottom right, in
+   place of "Sales, last 7 days", with Daily, Weekly and Monthly.
+6. The chart counts pesos or pieces, with a switch.
+7. Swipe left for earlier days, weeks or months (as shown).
+
 ## Build notes (version 1, 2026-10-22)
+
+- **Round 8 build** (2026-11-29, the answers above). Order gets `note`
+  and `noteOnDocs` (`src/domain/types.ts`); Checkout has a Note box under
+  the items and, with the invoice box ticked and a note typed, the "Show on
+  invoice and receipt" switch; the order page has Add a note / Edit note
+  (`NoteCard`, `saveNote()` in `src/data/store.ts`). `buildDocument()`
+  puts "Total items" first in `sums` and sets `note` only with the switch
+  on; `documents.web.ts` draws a NOTE block under the totals. All orders:
+  colour chips (`src/ui/PayChip.tsx`, `PAY_COLORS`), per-method total
+  boxes that filter, a Notes column (two lines) and the note under each
+  order on a phone; search matches notes (`matchesOrder()`); the Excel
+  download gets a Note column (last). Home: `src/ui/SalesChart.tsx`
+  (Daily 60 days, Weekly 26 weeks, Monthly 12 months, opens scrolled to
+  today, tap a column for its total; Hide amounts masks peso figures,
+  pieces stay); `DayBars.tsx` is gone. Tested: `npm test` (26, with new
+  cases for total items, the note switch, note search and the CSV column),
+  typecheck, lint, `build:web`; in Chromium (Playwright, device-only, 250
+  sample orders) at iPad landscape and phone sizes: documents, All orders,
+  the QR filter, order page, Checkout with the note switch placed through
+  to a saved order, Home in pesos and pieces with amounts shown and
+  hidden. **Not tested**: WebKit and a real iPad (the chart's horizontal
+  swipe in particular).
+
 
 How the code is laid out is in README.md ("Project structure" and "Engineering highlights"). What a
 new session needs to know beyond that:
@@ -218,7 +269,7 @@ new session needs to know beyond that:
   phone the colours under the price, "Read more" past 220 characters and
   a pinned price + Message us on Instagram bar. Home: "This event" tile
   with the name under the amount, "1 pc", and a 7-day sales chart
-  (`src/ui/DayBars.tsx`) instead of the report shortcuts. Confirm
+  (`DayBars.tsx`, replaced by `SalesChart.tsx` in round 8) instead of the report shortcuts. Confirm
   pop-ups take a `cancelLabel` ("Keep order", "Keep product", …).
   Tested: `npm test`, `npm run test:db`, typecheck, lint, `build:web`;
   in Brave (device-only) at iPad landscape and phone sizes: Sell, colour
@@ -487,6 +538,27 @@ New client questions get batched here and asked all at once; never
 trickle them out one reply at a time. The client answered round 5 on
 2026-11-06 (Decisions below).
 
+Round 8, for the record (2026-11-29, answered the same day). Her requests,
+verbatim: "invoice and receipt should show number of total items sold";
+"on all orders tab, can we color code the payment types? So i can easily
+crossmatch the payments via QR code against cash payments after the
+event"; "can we add notes/comments text option for each order? And on
+all orders, add brief preview on added column for notes"; "on home, add
+an XY chart for daily, weekly, monthly and put on top, scrollable from
+left to right (?)". The prototype's defaults (developer-level until she
+answers): Total items as a row under QTY (A) or a line above Total (B);
+Cash green, GCash blue, QR code purple, BPI gold, always with the name
+written, plus per-method total boxes that filter the list; one note per
+order, typed at Checkout or on the order page, only for her (not on the
+documents), searchable, a Notes column in All orders; a sales chart in
+pesos on top of Home (Daily/Weekly/Monthly, newest on the right, swipe
+left for 60 days / 26 weeks / 12 months, amounts hidden with Hide
+amounts) replacing "Sales, last 7 days" (she then changed 2, 4 and 5: "Round 8
+answers"). Questions: 1 where total items
+go; 2 the colours; 3 keep the total boxes; 4 notes on documents or not;
+5 columns or line; 6 pesos, pieces or both; 7 what "scrollable" meant
+(back in time, or swiping between the three charts).
+
 For the developer to confirm (2026-11-23, design review answers; build
 uses these defaults until then):
 1. Low stock "3pcs below": read as 3 pieces or fewer, and applied
@@ -497,7 +569,7 @@ uses these defaults until then):
    on Sell and Checkout only, full menu on the managing screens.
 
 Round 7 (2026-11-22, sample receipts) was answered the same day
-(Decisions). No client questions are open. The page still shows the round 7
+(Decisions). Round 8 was answered on 2026-11-29 ("Round 8 answers"). No client questions are open. The questions page still shows the round 7
 samples (title fixed to sit right of the logo, as she asked).
 
 Round 6 (2026-11-22, invoices and receipts) was answered the same day
@@ -551,14 +623,14 @@ picked colour's photos). 4 on 2026-10-28 (bold between two stars).
 
 What it shows (client, round 3): title, photo, description, price,
 colours. Never the stock count: a colour or product with no stock shows
-"Sold out" (and stays listed), and 5 pieces or fewer shows "Low on stock".
+"Sold out" (and stays listed), and 3 pieces or fewer shows "Low on stock" (5 until 2026-11-23).
 Only products with "Show in catalog" switched on appear (a switch on Add
 or edit product). A "Message us on Instagram" button opens
 https://instagram.com/caracebu (the profile, not a direct message).
 Developer-level defaults, shown in the mock for the client's OK: the
 switch starts off for new and existing products; the labels show per
 colour, and on the product card when the whole product is sold out or
-has 5 pieces or fewer in total.
+has 3 pieces or fewer in total.
 
 The client wants a public page that shows all the products with no login,
 on the same host if possible, using the app's stock. Plan (developer
@@ -838,4 +910,6 @@ and the desktop it's a sidebar that stays open.
 | 2026-11-23 | Quick cash amounts follow Philippine bills: Exact, then the total rounded up to ₱100, ₱500, ₱1,000, ₱5,000 (client asked for it; the exact rule is the developer's) |
 | 2026-11-23 | Low stock is 3 pieces or fewer instead of 5 (client; applies to the catalog too unless the developer says otherwise) |
 | 2026-11-23 | Colour names stay "Colour - style"; the colour tiles show the colour large and the style small (client asked, developer default) |
+| 2026-11-29 | Round 8: "Total items" on the invoice and receipt above the Total; payment colours in All orders (Cash green, GCash blue, QR code purple, BPI red) with per-method total boxes that filter; a note per order with a "Show on invoice and receipt" switch; Home keeps its sections, the sales chart (Daily/Weekly/Monthly, pesos or pieces, swipe left for earlier) replaces "Sales, last 7 days" (client) |
+| 2026-11-29 | The note switch only shows on orders with an invoice; notes are searched in All orders and added as the last column of the Excel download (developer default) |
 | 2026-11-23 | No in-app number pad for Cash received: iPads have no system number pad, and the developer dropped it (developer) |

@@ -37,6 +37,8 @@ export interface DocModel {
   partyLines: string[];
   lines: DocLine[];
   sums: DocSum[];
+  /** The seller's note, when she switched on "Show on invoice and receipt" (round 8 question 4). */
+  note: string | null;
   /** The receipt's PAID stamp. */
   stamp: string | null;
   /** The invoice's accounts to pay into (empty on a receipt). */
@@ -107,7 +109,8 @@ export function buildDocument(kind: DocKind, order: Order, shop: ShopDetails): D
         ...(order.invoice ? [{ label: 'For invoice no.', value: no }] : []),
       ];
 
-  const sums: DocSum[] = [];
+  // Every piece in the order, above the money lines (client, round 8 question 1: option B).
+  const sums: DocSum[] = [{ label: 'Total items', value: `${t.pieces} ${t.pieces === 1 ? 'pc' : 'pcs'}` }];
   if (t.discount || t.deliveryFee) sums.push({ label: 'Subtotal', value: docPeso(t.subtotal) });
   if (t.discount) {
     sums.push({ label: order.discount.kind === 'percent' ? `Discount (${order.discount.percent}%)` : 'Discount', value: docPeso(-t.discount) });
@@ -142,6 +145,7 @@ export function buildDocument(kind: DocKind, order: Order, shop: ShopDetails): D
       total: docPeso(l.price * l.qty),
     })),
     sums,
+    note: order.noteOnDocs && order.note?.trim() ? order.note.trim() : null,
     stamp: invoice ? null : 'PAID',
     accounts: invoice
       ? shop.accounts

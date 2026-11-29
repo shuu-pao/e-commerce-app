@@ -185,7 +185,7 @@ function layout(ctx: CanvasRenderingContext2D, doc: DocModel, qr: HTMLImageEleme
   const stampY = y;
   for (const s of doc.sums) {
     if (s.tone === 'total') {
-      y += 6;
+      y += 14;
       hline(ctx, sumL, RIGHT, y, 1.5, ink);
       y += 30;
       ctx.font = font(FONT.bold, 17);
@@ -205,6 +205,16 @@ function layout(ctx: CanvasRenderingContext2D, doc: DocModel, qr: HTMLImageEleme
     y = Math.max(y, stampY + 84); // a short receipt still makes room for the stamp
   }
   y = rule(ctx, y + 22);
+
+  if (doc.note) {
+    y = label(ctx, 'Note', M, y);
+    ctx.font = font(FONT.regular, 14);
+    for (const l of doc.note.split('\n').flatMap((p) => wrap(ctx, p, RIGHT - M))) {
+      text(ctx, l, M, y, 'left', body);
+      y += 21;
+    }
+    y = rule(ctx, y + 4);
+  }
 
   // Payment details or signature, left; who it's from, right
   const colW = (RIGHT - M - 40) / 2;
