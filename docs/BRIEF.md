@@ -107,14 +107,16 @@ new session won't know it, so record it here in the same turn.
   next time the app opens (or with Reload). Next: the client tries it on
   her iPad (WebKit and a real iPad are untested).
 - **Round 8 requests answered by the client and built (2026-11-29),
-  on branch `round-8-requests`, not committed, not deployed**: her answers
+  merged into `main` (PR #3), deployed 2026-11-29**: her answers
   are under "Round 8 answers" below, how it was built under Build notes
   ("Round 8 build"). No migration change (the note is a new optional field
-  of an order record). Requests page with before/after screenshots:
+  of an order record). The live page serves the new build (checked by its
+  `entry-….js` name). Next: the client tries it on her iPad (WebKit and a
+  real iPad are untested, the chart's swipe most of all). Requests page
+  with before/after screenshots:
   https://claude.ai/artifact/H1vfc7foTJKXJMg5mEmn41. Its "After" shots
-  came from a prototype on branch `preview/client-requests-4` (worktree
-  `../e-commerce-app-preview`, never pushed); the worktree and branch can
-  be deleted once `round-8-requests` is merged.
+  came from a prototype (branch `preview/client-requests-4`, never
+  pushed), deleted with its worktree after the merge.
 - **Design review proposal (2026-11-22)**:
   https://claude.ai/artifact/VQowzecVQs85knKURZcwPT. 15 before/after
   proposals (checkout fits one screen, quick cash amounts, change first on
