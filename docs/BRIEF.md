@@ -60,7 +60,11 @@ new session won't know it, so record it here in the same turn.
   but the address kept the old version for 5+ minutes (not a cache:
   a cache-busting query got it too); `npx eas-cli@latest deploy:alias
   --prod --id <id>` (the id is in the deployment URL,
-  `caracebu--<id>.expo.app`) switched it within 15 s.
+  `caracebu--<id>.expo.app`) switched it within 15 s. On 2026-12-09 neither worked at first: the
+  host's edge cache (Cloudflare, `Age` header, Hong Kong) ignores the
+  query string and kept the old page for about 8 minutes, then served the
+  new one by itself. The deployment's own address
+  (`caracebu--<id>.expo.app`) shows the new build at once.
 - **The public catalog is live** (2026-10-24, mock v4 approved by the
   client): migration re-run in Supabase, deployed; caracebu.expo.app shows
   the catalog to visitors. See "Public catalog" below and docs/SETUP.md. Checked
@@ -106,12 +110,15 @@ new session won't know it, so record it here in the same turn.
   and the live page serves the new build. Owner devices switch to it the
   next time the app opens (or with Reload). Next: the client tries it on
   her iPad (WebKit and a real iPad are untested).
-- **Round 9 and 9b answered by the client (2026-12-09) and built the
-  same day on branch `round-9-events`** (not committed, merged or
-  deployed yet): her answers under Open questions ("Round 9", "Round 9b"),
-  how it was built under Build notes ("Round 9 build"). No migration
-  change. Next: the developer reviews, then commit, PR, deploy; the
-  client tries it on her iPad.
+- **Round 9 and 9b answered by the client and built (2026-12-09),
+  merged into `main` (PR #5), deployed 2026-12-09**: her answers under
+  Open questions ("Round 9", "Round 9b"), how it was built under Build
+  notes ("Round 9 build"). No migration change. The live page serves the
+  new build (checked by its `entry-….js` name). Owner devices switch to
+  it the next time the app opens (or with Reload). Next: the client
+  tries it on her iPad (WebKit and a real iPad are untested: the time
+  picker and the anchored lists). Tell her to give her events their
+  Opens/Closes times through Edit on the Events page.
 - **Round 8 requests answered by the client and built (2026-11-29),
   merged into `main` (PR #3), deployed 2026-11-29**: her answers
   are under "Round 8 answers" below, how it was built under Build notes
@@ -630,7 +637,7 @@ days, then grey once over; it refreshes each minute. Closes earlier than
 Opens means past midnight. Developer-level: the times drive only the dot
 and bar; Checkout's list stays date-based so a sale just after closing
 still goes to the event. Likely two new optional fields on the event
-record (no migration: confirmed, the server stores records whole). Built 2026-12-09 (Build notes, "Round 9 build"). A third request, about Reports, is
+record (no migration: confirmed, the server stores records whole). Built and deployed 2026-12-09 (Build notes, "Round 9 build"). A third request, about Reports, is
 waiting on her details.
 
 Her answers (2026-12-09): 1 yes as shown; 2 A, keep every event on
