@@ -112,7 +112,7 @@ test('csv: Excel-ready with quoting', () => {
   const csv = ordersToCsv([order({ buyer: { name: 'Ana "AJ" Reyes', address: 'Lahug, Cebu' } })], () => 'Online');
   assert.ok(csv.startsWith('﻿Order,Date,'));
   assert.match(csv, /#0001,2026-10-18,/);
-  assert.match(csv, /"Ana ""AJ"" Reyes","Lahug, Cebu",Paid,\r\n$/);
+  assert.match(csv, /"Ana ""AJ"" Reyes",,"Lahug, Cebu",Paid,\r\n$/);
   assert.match(ordersToCsv([order({ note: 'QR ref 7731, holds pink' })], () => ''), /,Paid,"QR ref 7731, holds pink"\r\n$/, 'the note is the last column');
   assert.match(csv, /2 × Daisy claw clip \(Yellow\)/);
 });

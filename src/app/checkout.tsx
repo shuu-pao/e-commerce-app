@@ -4,6 +4,8 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { dateKey } from '@/domain/dates';
+import { checkoutEvents, isOnDay } from '@/domain/events';
 import { cashPortion, change, checkoutProblems, formatOrderNumber, quickCash, stillEditable, totals } from '@/domain/checkout';
 import { centsToInput, formatPeso, parsePeso } from '@/domain/money';
 import type { Discount, Id, Order, PaymentMethod } from '@/domain/types';
@@ -14,6 +16,8 @@ import { Button } from '@/ui/Button';
 import { Checkbox } from '@/ui/Checkbox';
 import { Choice } from '@/ui/Choice';
 import { DeletedOrderNote } from '@/ui/DeletedOrderNote';
+import { EventSelect } from '@/ui/EventMenu';
+import { eventDates } from '@/ui/EventPicker';
 import { Field } from '@/ui/Field';
 import { OrderLines } from '@/ui/OrderLines';
 import { SLIM_MENU_WIDTH } from '@/ui/Sidebar';
@@ -65,6 +69,7 @@ function CheckoutForm() {
   const [eventId, setEventId] = useState<Id | null>(opened ? opened.eventId : currentEventId);
   const [[discountKind, discountText], setDiscount] = useState(() => initialDiscount(opened));
   const [buyerName, setBuyerName] = useState(opened?.buyer?.name ?? '');
+  const [phone, setPhone] = useState(opened?.buyer?.phone ?? '');
   const [address, setAddress] = useState(opened?.buyer?.address ?? '');
   const [feeText, setFeeText] = useState(opened?.deliveryFee ? centsToInput(opened.deliveryFee) : '');
   const [split, setSplit] = useState((opened?.payments.length ?? 0) > 1);
@@ -121,7 +126,7 @@ function CheckoutForm() {
     deliveryFee: fee ?? 0,
     payments,
     cashReceived: takesCash ? cashReceived : null,
-    buyer: needsBuyer ? { name: buyerName.trim(), address: address.trim() } : null,
+    buyer: needsBuyer ? { name: buyerName.trim(), ...(phone.trim() ? { phone: phone.trim() } : {}), address: address.trim() } : null,
     invoice,
     notPaid,
     note: note.trim() || undefined,
@@ -141,16 +146,19 @@ function CheckoutForm() {
     router.replace({ pathname: '/orders/[id]', params: editing ? { id: order.id } : { id: order.id, placed: '1' } });
   };
 
-  // ---- Event options: today's event and Online first --------------------------------
-  const eventOptions = useMemo(() => {
-    const pinned = [currentEventId, ONLINE_EVENT_ID, eventId].filter((id, i, a): id is Id => !!id && a.indexOf(id) === i);
-    const rest = events
-      .filter((e) => !pinned.includes(e.id))
-      .sort((a, b) => (b.startDate ?? b.updatedAt).localeCompare(a.startDate ?? a.updatedAt))
-      .slice(0, 4);
-    const byId = new Map(events.map((e) => [e.id, e]));
-    return [...pinned.map((id) => byId.get(id)).filter((e) => !!e), ...rest].map((e) => ({ value: e.id, label: e.name }));
-  }, [events, currentEventId, eventId]);
+  // ---- Event options (round 9 question 1): Selling at, today's events, Online, No event ----
+  const today = dateKey(new Date());
+  const ownEventId = opened?.eventId ?? null;
+  const eventSections = useMemo(() => {
+    const items = checkoutEvents(events, today, currentEventId, ownEventId).map((e) => ({
+      value: e.id,
+      label: e.name,
+      live: isOnDay(e, today),
+      detail:
+        [e.id === currentEventId ? 'Now selling' : e.id === ownEventId && !isOnDay(e, today) ? 'This order’s event' : '', eventDates(e)].filter(Boolean).join(' · '),
+    }));
+    return [{ items: [...items, { value: '', label: 'No event' }] }];
+  }, [events, today, currentEventId, ownEventId]);
 
   if (cart.lines.length === 0) {
     return (
@@ -173,7 +181,7 @@ function CheckoutForm() {
   const panel = (
     <View style={[styles.panel, twoColumns && styles.panelSide]}>
       <Section title="Event">
-        <Choice label="Event" options={[...eventOptions, { value: '', label: 'No event' }]} value={eventId ?? ''} onChange={(v) => setEventId(v || null)} />
+        <EventSelect label="Event" sections={eventSections} value={eventId ?? ''} onChange={(v) => setEventId(v || null)} />
         <Checkbox
           label="Make an invoice for this buyer"
           hint={invoice ? 'You get an Invoice and a Payment receipt to save as a picture or PDF.' : undefined}
@@ -183,7 +191,8 @@ function CheckoutForm() {
         {needsBuyer ? (
           <View style={styles.group}>
             <Field label="Buyer's name" value={buyerName} onChangeText={setBuyerName} autoCapitalize="words" error={tried && !buyerName.trim() ? (invoice ? 'Needed for the invoice.' : 'Needed for online orders.') : null} />
-            <Field label={online ? 'Address' : 'Address (you can leave it empty)'} value={address} onChangeText={setAddress} multiline placeholder="Street, barangay, city" />
+            <Field label="Contact number" optional value={phone} onChangeText={setPhone} keyboardType="phone-pad" inputMode="tel" autoComplete="tel" placeholder="0917 123 4567" />
+            <Field label="Address" optional={!online} value={address} onChangeText={setAddress} multiline placeholder="Street, barangay, city" />
             {online ? <Field label="Delivery fee (₱)" numeric value={feeText} onChangeText={setFeeText} placeholder="0" error={feeError} /> : null}
           </View>
         ) : null}

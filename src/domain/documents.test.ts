@@ -141,3 +141,12 @@ test('pdf: one page, the picture filling it, offsets that readers can follow', (
   assert.ok(text.includes(Buffer.from(jpeg).toString('latin1')), 'the JPEG goes in unchanged');
   assert.equal(dateKey(new Date(at(22))), '2026-11-22');
 });
+
+test('documents: the contact number goes under the name (round 9)', () => {
+  const o = order({ buyer: { name: 'Maria Santos', phone: ' 0917 123 4567 ', address: 'Banilad\nCebu City' } });
+  const doc = buildDocument('invoice', o, shop());
+  assert.deepEqual([doc.partyName, ...doc.partyLines], ['Maria Santos', '0917 123 4567', 'Banilad', 'Cebu City']);
+  const csv = ordersToCsv([o], () => 'Online');
+  assert.match(csv, /,Buyer,Contact number,Address,/);
+  assert.match(csv, /Maria Santos, 0917 123 4567 ,"Banilad\nCebu City"/);
+});

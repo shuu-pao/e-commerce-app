@@ -136,7 +136,7 @@ export function buildDocument(kind: DocKind, order: Order, shop: ShopDetails): D
     meta,
     partyLabel: invoice ? 'Billed to' : 'Received from',
     partyName: order.buyer?.name.trim() || '—',
-    partyLines: nonEmpty((order.buyer?.address ?? '').split('\n')),
+    partyLines: nonEmpty([order.buyer?.phone ?? '', ...(order.buyer?.address ?? '').split('\n')]),
     lines: order.lines.map((l) => ({
       description: l.name,
       detail: l.variantName,

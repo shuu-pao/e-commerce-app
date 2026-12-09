@@ -13,6 +13,7 @@ import { BarList } from '@/ui/BarList';
 import { Button } from '@/ui/Button';
 import { Choice } from '@/ui/Choice';
 import { DateField } from '@/ui/DateField';
+import { EventFilter, eventFilterItems } from '@/ui/EventMenu';
 import { Card, Row, Screen } from '@/ui/Screen';
 import { Stat } from '@/ui/Stat';
 import { colors } from '@/ui/theme';
@@ -50,6 +51,8 @@ export default function Reports() {
   const eventFilter = eventId === NO_EVENT ? null : eventId;
   const [range, setRange] = useState<Range>({ from: addDays(today, -29), to: today });
   const [notice, setNotice] = useState<string | null>(null);
+  // Round 9b: today's events, Online and No event on the row; the rest under Other events.
+  const items = useMemo(() => eventFilterItems(events, today), [events, today]);
 
   const period = view === 'day' || view === 'week' || view === 'month' ? view : null;
   const activeRange = period ? periodRange(period, anchor) : view === 'range' ? range : undefined;
@@ -98,12 +101,10 @@ export default function Reports() {
           {anchor !== today ? <Button label="Today" variant="ghost" onPress={() => setAnchor(today)} /> : null}
         </View>
       ) : view === 'event' ? (
-        <Choice
+        <EventFilter
           label="Event"
-          options={[
-            ...[...events].sort((a, b) => a.name.localeCompare(b.name)).map((e) => ({ value: e.id, label: e.name })),
-            { value: NO_EVENT, label: 'No event' },
-          ]}
+          row={[...items.today, ...(items.online ? [items.online] : []), { value: NO_EVENT, label: 'No event' }]}
+          other={items.other}
           value={eventId}
           onChange={setPicked}
         />

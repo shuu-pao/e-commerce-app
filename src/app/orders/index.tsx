@@ -4,7 +4,8 @@ import { FlatList, Pressable, StyleSheet, TextInput, useWindowDimensions, View }
 
 import { daysOverdue, formatOrderNumber, totals, unpaidFirst, unpaidNote } from '@/domain/checkout';
 import { ordersToCsv } from '@/domain/csv';
-import { addDays, dateKey, formatDateTime, formatRange, formatTime } from '@/domain/dates';
+import { addDays, dateKey, formatDateTime, formatDay, formatRange, formatTime } from '@/domain/dates';
+import { eventDays } from '@/domain/events';
 import { formatPeso } from '@/domain/money';
 import { byPayment, filterOrders, summarize } from '@/domain/reports';
 import { matchesOrder } from '@/domain/search';
@@ -16,6 +17,7 @@ import { downloadText } from '@/lib/download';
 import { Button } from '@/ui/Button';
 import { Choice } from '@/ui/Choice';
 import { DateField } from '@/ui/DateField';
+import { EventFilter, eventFilterItems } from '@/ui/EventMenu';
 import { Icon } from '@/ui/Icon';
 import { pressedState } from '@/ui/a11y';
 import { PAY_COLORS, PayChip } from '@/ui/PayChip';
@@ -72,11 +74,44 @@ export default function Orders() {
     if (!ok) setNotice('Downloading works in the web app. Open the shop in Safari or Chrome to download.');
   };
 
-  const eventOptions = [
+  // Round 9b: All events, today's events, Online and No event on the row; the rest under Other events.
+  const items = useMemo(() => eventFilterItems(events, today), [events, today]);
+  const row = [
     { value: ALL_EVENTS, label: 'All events' },
-    ...[...events].sort((a, b) => a.name.localeCompare(b.name)).map((e) => ({ value: e.id, label: e.name })),
+    ...items.today,
+    ...(items.online ? [items.online] : []),
     { value: NO_EVENT, label: 'No event' },
   ];
+  const picked = events.find((e) => e.id === eventId);
+  const days = picked ? eventDays(picked) : [];
+  const eventLabel = eventId === ALL_EVENTS ? 'All events' : eventId === NO_EVENT ? 'No event' : (picked?.name ?? 'All events');
+  // Tapping an event shows its days (her own idea, round 9 question 5); All events goes back to the last 7 days.
+  const pickEvent = (v: string) => {
+    setEventId(v);
+    const e = events.find((x) => x.id === v);
+    const d = e ? eventDays(e) : [];
+    if (d.length) {
+      setFrom(d[0]);
+      setTo(d[d.length - 1]);
+    } else if (v === ALL_EVENTS) {
+      setFrom(addDays(today, -6));
+      setTo(today);
+    }
+  };
+  const ALL_DAYS = 'all';
+  const dayValue = days.length && from === days[0] && to === days[days.length - 1] ? ALL_DAYS : from === to && days.includes(from) ? from : null;
+  const dayRow = days.length > 1 ? (
+    <Choice
+      label="Day"
+      options={[{ value: ALL_DAYS, label: 'All days' }, ...days.map((d, i) => ({ value: d, label: `Day ${i + 1} · ${formatDay(d)}` }))]}
+      value={dayValue}
+      onChange={(v) => {
+        if (v === ALL_DAYS) { setFrom(days[0]); setTo(days[days.length - 1]); }
+        else { setFrom(v); setTo(v); }
+      }}
+    />
+  ) : null;
+  const eventFilter = <EventFilter label="Event" row={row} other={items.other} value={eventId} onChange={pickEvent} />;
 
   return (
     <FlatList
@@ -110,13 +145,14 @@ export default function Orders() {
                 <View style={styles.date}><DateField label="To" value={to} onChange={setTo} /></View>
                 <Button label="Download to Excel" variant="outline" icon="download-outline" onPress={download} disabled={!shown.length} style={styles.download} />
               </View>
-              <Choice label="Event" options={eventOptions} value={eventId} onChange={setEventId} />
+              {eventFilter}
+              {dayRow}
             </>
           ) : (
             <>
               <View style={styles.compact}>
                 <SmallFilter label={formatRange(from, to, today)} open={open === 'dates'} onPress={() => setOpen(open === 'dates' ? null : 'dates')} />
-                <SmallFilter label={eventOptions.find((o) => o.value === eventId)?.label ?? 'All events'} open={open === 'event'} onPress={() => setOpen(open === 'event' ? null : 'event')} />
+                <SmallFilter label={eventLabel} open={open === 'event'} onPress={() => setOpen(open === 'event' ? null : 'event')} />
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Download to Excel"
@@ -133,8 +169,9 @@ export default function Orders() {
                   <View style={styles.dateHalf}><DateField label="To" value={to} onChange={setTo} /></View>
                 </View>
               ) : open === 'event' ? (
-                <Choice label="Event" options={eventOptions} value={eventId} onChange={(v) => { setEventId(v); setOpen(null); }} />
+                <EventFilter label="Event" row={row} other={items.other} value={eventId} onChange={(v) => { pickEvent(v); setOpen(null); }} />
               ) : null}
+              {open !== 'dates' ? dayRow : null}
             </>
           )}
           {notice ? <Txt color={colors.accent}>{notice}</Txt> : null}
