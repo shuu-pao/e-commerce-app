@@ -17,21 +17,26 @@ interface Props extends Omit<TextInputProps, 'style'> {
   hideLabel?: boolean;
   /** A small tag after the label, such as "Needed" or "Low". */
   tag?: { text: string; tone: 'needed' | 'warn' } | null;
+  /** Adds a greyed-out "(optional)" after the label (developer, round 9: not "you can leave it empty"). */
+  optional?: boolean;
   inputRef?: Ref<FieldInput>;
 }
 
-export function Field({ label, hint, error, numeric, style, hideLabel, multiline, tag, inputRef, ...input }: Props) {
+export function Field({ label, hint, error, numeric, style, hideLabel, multiline, tag, optional, inputRef, ...input }: Props) {
   return (
     <View style={[styles.wrap, style]}>
       {!hideLabel && (
         <View style={styles.labelRow}>
-          <Txt weight="semibold" style={styles.label}>{label}</Txt>
+          <Txt weight="semibold" style={styles.label}>
+            {label}
+            {optional ? <Txt weight="regular" color={colors.muted} style={styles.label}> (optional)</Txt> : null}
+          </Txt>
           {tag ? <Txt weight="semibold" style={[styles.tag, tag.tone === 'warn' ? styles.tagWarn : styles.tagNeeded]}>{tag.text}</Txt> : null}
         </View>
       )}
       <TextInput
         ref={inputRef}
-        accessibilityLabel={tag ? `${label}, ${tag.text.toLowerCase()}` : label}
+        accessibilityLabel={tag ? `${label}, ${tag.text.toLowerCase()}` : optional ? `${label}, optional` : label}
         placeholderTextColor={colors.muted}
         keyboardType={numeric ? 'decimal-pad' : input.keyboardType}
         inputMode={numeric ? 'decimal' : input.inputMode}

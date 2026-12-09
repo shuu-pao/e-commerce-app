@@ -53,6 +53,12 @@ export interface ShopEvent extends BaseRecord {
   /** YYYY-MM-DD, optional. */
   startDate: string | null;
   endDate: string | null;
+  /**
+   * Opening hours, "HH:MM", the same on each of its days (round 9). Both left out means all day.
+   * A Closes earlier than Opens runs past midnight. Read through src/domain/events.ts.
+   */
+  opens?: string | null;
+  closes?: string | null;
 }
 
 /** One change to a variant's stock. Stock left = sum of deltas - pieces sold. */
@@ -87,6 +93,8 @@ export interface OrderLine {
 
 export interface Buyer {
   name: string;
+  /** Contact number, optional (round 9). Orders from before it have none. */
+  phone?: string;
   address: string;
 }
 

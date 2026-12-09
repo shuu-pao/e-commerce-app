@@ -106,15 +106,23 @@ new session won't know it, so record it here in the same turn.
   and the live page serves the new build. Owner devices switch to it the
   next time the app opens (or with Reload). Next: the client tries it on
   her iPad (WebKit and a real iPad are untested).
+- **Round 9 and 9b answered by the client (2026-12-09) and built the
+  same day on branch `round-9-events`** (not committed, merged or
+  deployed yet): her answers under Open questions ("Round 9", "Round 9b"),
+  how it was built under Build notes ("Round 9 build"). No migration
+  change. Next: the developer reviews, then commit, PR, deploy; the
+  client tries it on her iPad.
 - **Round 8 requests answered by the client and built (2026-11-29),
-  on branch `round-8-requests`, not committed, not deployed**: her answers
+  merged into `main` (PR #3), deployed 2026-11-29**: her answers
   are under "Round 8 answers" below, how it was built under Build notes
   ("Round 8 build"). No migration change (the note is a new optional field
-  of an order record). Requests page with before/after screenshots:
+  of an order record). The live page serves the new build (checked by its
+  `entry-….js` name). Next: the client tries it on her iPad (WebKit and a
+  real iPad are untested, the chart's swipe most of all). Requests page
+  with before/after screenshots:
   https://claude.ai/artifact/H1vfc7foTJKXJMg5mEmn41. Its "After" shots
-  came from a prototype on branch `preview/client-requests-4` (worktree
-  `../e-commerce-app-preview`, never pushed); the worktree and branch can
-  be deleted once `round-8-requests` is merged.
+  came from a prototype (branch `preview/client-requests-4`, never
+  pushed), deleted with its worktree after the merge.
 - **Design review proposal (2026-11-22)**:
   https://claude.ai/artifact/VQowzecVQs85knKURZcwPT. 15 before/after
   proposals (checkout fits one screen, quick cash amounts, change first on
@@ -216,6 +224,39 @@ dropped the idea.
 7. Swipe left for earlier days, weeks or months (as shown).
 
 ## Build notes (version 1, 2026-10-22)
+
+- **Round 9 build** (2026-12-09, rounds 9 and 9b). Event rules live in
+  `src/domain/events.ts` (tested in `events.test.ts`): an event is on
+  from First day to Last day, or only between its optional `opens` /
+  `closes` ("HH:MM", the same each day; Closes before Opens runs past
+  midnight; new optional fields of the event record). Status bar:
+  `EventStatusBar` in `src/ui/EventStatus.tsx`, the drawer's
+  `headerRight` on every owner page (never on the catalog), refreshed each
+  minute by `useNow()`; on a phone it shrinks to one dot and tag. The
+  automatic "Selling at" switch is `AutoSwitch` (same file,
+  `autoSwitchTarget()`): on an event's first day, at its opening time if
+  it has hours, unless the current event is still on that day. It moves
+  to an event only once (`settings.autoSwitched`, per device) and shows
+  "Now selling at …" with Undo for a minute. Events page: a "Happening
+  now" / "Now selling at" card (green, amber or grey) beside "Coming up"
+  or "No upcoming events", status tags on the list, Opens/Closes fields
+  (`TimeField`). Developer-level: "Rename" became "Edit" (name, dates,
+  hours), so existing events can get hours. Checkout: `EventSelect`
+  (`src/ui/EventMenu.tsx`) listing `checkoutEvents()`. Contact number
+  (`Buyer.phone`) on Checkout and Make an invoice; it shows under the
+  name on the order page and the invoice/receipt, and as an Excel column
+  after Buyer. Field's `optional` prop draws the grey "(optional)". All
+  orders and Reports: `EventFilter` + `eventFilterItems()` (the row,
+  then Other events with Coming up and Past events). On All orders an
+  event sets From/To, and multi-day events get the Day row. Tested:
+  `npm test` (34), typecheck, lint, `build:web`; in Brave (device-only,
+  the browser clock moved with Playwright) at iPad landscape and phone
+  sizes: adding an event with hours, the amber/green/grey states, "Opens
+  at 3 PM · in 45 min", the switch at 3 PM with Undo (no switch back),
+  "Back tomorrow at 3 PM", Checkout's dropdown and contact number through
+  to the invoice, All orders' Other events and Day 2, Reports' event row.
+  **Not tested**: WebKit and a real iPad (the time picker, the anchored
+  lists).
 
 - **Round 8 build** (2026-11-29, the answers above). Order gets `note`
   and `noteOnDocs` (`src/domain/types.ts`); Checkout has a Note box under
@@ -538,6 +579,98 @@ New client questions get batched here and asked all at once; never
 trickle them out one reply at a time. The client answered round 5 on
 2026-11-06 (Decisions below).
 
+**How requests go (developer, 2026-12-06):** before changing any code for
+a client request, publish a proposal page (Before/After screenshots of
+the same screen, questions with an "Other" choice, Copy my answers) and
+build only once she confirms.
+
+Round 9 (2026-12-06, open; proposal page:
+https://claude.ai/artifact/RUKPS75Bs4RLhzbgVGffKf). Her request, through
+the developer, with a screenshot of Checkout on her iPad: the Event list
+at Checkout is getting too long; show only the events on today, using
+each event's First day and Last day from the Events page (she likes that
+page's dates). She then asked for a dropdown with the current event on
+top. Proposal: Checkout's event becomes a dropdown (like Sell's
+`EventPicker`) that starts on the "Selling at" event (marked "Now
+selling", with its dates) and lists only the events whose dates include
+today, then Online (always) and No event. Developer-level rules, not on
+the client page: the "Selling at" event and the order's own event always
+show (selling past midnight, editing an old order); events without dates
+drop out of Checkout. The list is built in `eventOptions`,
+`src/app/checkout.tsx`. Also asked (same day): a buyer's **contact
+number**, optional, between Buyer's name and Address at Checkout (the
+same fields serve Online orders), shown on the invoice under the name
+(Billed to: name, number, address lines; `partyLines` in
+`src/domain/documents.ts`), so `Buyer` gets a `phone` field. Labels
+read "Contact number (optional)" and "Address (optional)", with
+"(optional)" greyed out (regular weight, muted colour) (developer,
+2026-12-06: "(you can leave it empty)" sounds unprofessional; change it
+on Checkout and on the order page, `src/app/orders/[id].tsx`, too). Questions:
+1 the Checkout dropdown as shown; 2 the Sell "Change" list: A keep every
+event (suggested) or B only today's plus "Show other events"; 3 should
+"Selling at" switch by itself on an event's first day; 4 the contact
+number as shown; 5 the developer's own idea, event status. Dot colours
+(developer): green = on now, amber = upcoming, grey = ended or none. A
+status bar at the right of every page's top bar (owner screens only, not
+the public catalog): "● LIVE <event>" and "● IN 3 DAYS <next event>" or
+"● NEXT No upcoming events"; tapping it opens Events. Chosen over a block
+in the sidebar, which pushed the menu into scrolling on an iPad in
+landscape and is hidden by the slim menu on Sell and Checkout. On a phone
+the bar would shrink to the dots and short labels (not drawn). On Events,
+the "Now selling at" card becomes a green "Happening now" card (dates,
+"Day 2 of 2, last day today", Stop selling) beside an amber "Coming up"
+card ("N days to go") or a grey "No upcoming events" card; list rows get
+Live, "In N days" and Ended tags. Status comes from the dates alone
+(today within First day to Last day; device's local date). 6 (developer,
+same day): optional daily **Opens / Closes** times on an event (the same
+hours each day of a multi-day event; empty = all day, so existing events
+need no edit). With times the bar reads "● OPENS AT 3 PM · IN 45 MIN"
+(amber), "● LIVE UNTIL 6 PM" (green), "Back tomorrow at 3 PM" between
+days, then grey once over; it refreshes each minute. Closes earlier than
+Opens means past midnight. Developer-level: the times drive only the dot
+and bar; Checkout's list stays date-based so a sale just after closing
+still goes to the event. Likely two new optional fields on the event
+record (no migration: confirmed, the server stores records whole). Built 2026-12-09 (Build notes, "Round 9 build"). A third request, about Reports, is
+waiting on her details.
+
+Her answers (2026-12-09): 1 yes as shown; 2 A, keep every event on
+Sell's Change list; 3 yes, switch "Selling at" on the event's first day;
+4 yes as shown; 6 yes as shown; 5 Other, verbatim: "I like your idea on
+top live and next event. But can we sort the events after the date. Only
+show online, no event, the current event/s and maybe keep the rest past
+events in a dropdown? What do you suggest, i am only concern in the
+future after so many events already it will crowd this space. Also, when
+I tap on each event, can you default the dates to the event dates? And
+also allow me the option to choose specific day 1 or day 2. So i can also
+filter out the order summary for each day. Or maybe just allow me to edit
+the dates still. But would love to default the dates to the event dates
+set on event tab." Reading (Claude, to confirm with the developer): the
+top bar is a yes; "this space" is the event chips of **All orders** (the
+screen in question 5's picture, `src/app/orders/index.tsx`), where the
+event filter is ANDed with From/To (default last 7 days), so a past
+event's chip shows nothing until the dates are moved. Her new request:
+sort events by date; show only All events, the current event(s), Online
+and No event, with the rest in a dropdown; tapping an event sets From/To
+to its First/Last day, with Day 1 / Day 2 chips, dates still editable.
+Proposal page and answers: round 9b below.
+
+Round 9b answered (client, 2026-12-09): 1, 2 and 3 all "Yes, as
+shown". Proposal page:
+https://claude.ai/artifact/Myki37H9Rj7amBjbuc9rMx. 1 All orders' event
+row keeps All events, today's event(s) (green dot), Online, No event,
+then "Other events ▾", a list of the rest newest first with their dates;
+2 tapping an event sets From/To to its First/Last day, and a "Day" row
+(All days, "Day 1 · Sun, Nov 22", …) narrows to one day (From = To);
+the dates stay editable; 3 Reports' Event view gets the same short list
+(yes / no). Developer-level, not on the page: upcoming events go in
+"Other events" too, in a "Coming up" section above "Past events";
+picking "All events" puts the dates back to the last 7 days; a picked
+event from the list takes the place of "Other events" on the row; the
+Day row only shows for events of 2+ days; not-paid orders stay on top
+whatever the dates (as now). Pictures from the device-only server, with
+sample WEEK 2 and Christmas Bazaar orders added and Weekend Craft Fair
+moved to Nov 22-23 to match its sample orders (local data only).
+
 Round 8, for the record (2026-11-29, answered the same day). Her requests,
 verbatim: "invoice and receipt should show number of total items sold";
 "on all orders tab, can we color code the payment types? So i can easily
@@ -569,7 +702,7 @@ uses these defaults until then):
    on Sell and Checkout only, full menu on the managing screens.
 
 Round 7 (2026-11-22, sample receipts) was answered the same day
-(Decisions). Round 8 was answered on 2026-11-29 ("Round 8 answers"). No client questions are open. The questions page still shows the round 7
+(Decisions). Round 8 was answered on 2026-11-29 ("Round 8 answers"). Round 9 is open (above). The questions page still shows the round 7
 samples (title fixed to sit right of the logo, as she asked).
 
 Round 6 (2026-11-22, invoices and receipts) was answered the same day
@@ -912,4 +1045,7 @@ and the desktop it's a sidebar that stays open.
 | 2026-11-23 | Colour names stay "Colour - style"; the colour tiles show the colour large and the style small (client asked, developer default) |
 | 2026-11-29 | Round 8: "Total items" on the invoice and receipt above the Total; payment colours in All orders (Cash green, GCash blue, QR code purple, BPI red) with per-method total boxes that filter; a note per order with a "Show on invoice and receipt" switch; Home keeps its sections, the sales chart (Daily/Weekly/Monthly, pesos or pieces, swipe left for earlier) replaces "Sales, last 7 days" (client) |
 | 2026-11-29 | The note switch only shows on orders with an invoice; notes are searched in All orders and added as the last column of the Excel download (developer default) |
+| 2026-12-09 | Round 9: Checkout's event is a dropdown with the "Selling at" event, today's events, Online and No event; Sell's Change list keeps every event; "Selling at" moves by itself on an event's first day; an optional contact number on the buyer (on the invoice under the name); a status bar of the live and next events on every owner page; optional daily opening hours on events (client) |
+| 2026-12-09 | Round 9b: All orders' and Reports' event filters show today's events, Online and No event, the rest under "Other events"; on All orders an event sets the dates to its days, with a Day row (client) |
+| 2026-12-09 | The automatic switch moves to an event once per device and offers Undo; event "Rename" became "Edit" (name, dates, hours) (developer default) |
 | 2026-11-23 | No in-app number pad for Cash received: iPads have no system number pad, and the developer dropped it (developer) |

@@ -6,7 +6,7 @@ import { randomUUID } from 'expo-crypto';
 import { nextOrderNumber, stillEditable } from '@/domain/checkout';
 import { mergeRemote, nextStamp, type Tables } from '@/domain/merge';
 import { planPhotos, type PhotoItem } from '@/domain/photos';
-import type { CollectionName, Collections, Id, Order, OrderLine, Product, ShopDetails, ShopEvent, StockAdjustment } from '@/domain/types';
+import type { Buyer, CollectionName, Collections, Id, Order, OrderLine, Product, ShopDetails, ShopEvent, StockAdjustment } from '@/domain/types';
 import { COLLECTIONS, ONLINE_EVENT_ID, SHOP_ID } from '@/domain/types';
 
 import * as storage from './storage';
@@ -26,6 +26,11 @@ export interface Cart {
 /** Per-device settings; never synced. */
 export interface Settings {
   currentEventId: Id | null;
+  /**
+   * The last time "Selling at" moved by itself (round 9): to which event (it never moves there
+   * twice), from which (for Undo) and when (the notice shows for a minute).
+   */
+  autoSwitched?: { id: Id; from: Id | null; at: string } | null;
   /** Server time of the newest change already pulled. */
   lastPulledAt: string | null;
   /** Who signed in on this device. Kept while offline, so selling never locks out. */
@@ -315,7 +320,7 @@ export function saveNote(order: Order, note: string, onDocs: boolean) {
 }
 
 /** Ticks "Make an invoice" on an order already placed (Order summary). */
-export function makeInvoice(order: Order, buyer: { name: string; address: string }) {
+export function makeInvoice(order: Order, buyer: Buyer) {
   save('orders', { ...order, invoice: true, buyer });
 }
 

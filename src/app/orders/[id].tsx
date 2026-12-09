@@ -100,6 +100,7 @@ export default function OrderSummary() {
         <Card>
           <Txt variant="label">Buyer</Txt>
           <Txt weight="semibold">{order.buyer.name || '—'}</Txt>
+          {order.buyer.phone ? <Txt color={colors.body}>{order.buyer.phone}</Txt> : null}
           {order.buyer.address ? <Txt color={colors.body}>{order.buyer.address}</Txt> : null}
         </Card>
       ) : null}
@@ -210,6 +211,7 @@ function NoteCard({ order }: { order: Order }) {
 function InvoiceCard({ order, onOpen }: { order: Order; onOpen: (kind: 'invoice' | 'receipt') => void }) {
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(order.buyer?.name ?? '');
+  const [phone, setPhone] = useState(order.buyer?.phone ?? '');
   const [address, setAddress] = useState(order.buyer?.address ?? '');
   const [tried, setTried] = useState(false);
 
@@ -232,13 +234,14 @@ function InvoiceCard({ order, onOpen }: { order: Order; onOpen: (kind: 'invoice'
   const save = () => {
     setTried(true);
     if (!name.trim()) return;
-    makeInvoice(order, { name: name.trim(), address: address.trim() });
+    makeInvoice(order, { name: name.trim(), phone: phone.trim() || undefined, address: address.trim() });
   };
   return (
     <Card>
       <Txt variant="heading">Make an invoice</Txt>
       <Field label="Buyer's name" value={name} onChangeText={setName} autoCapitalize="words" autoFocus error={tried && !name.trim() ? 'Needed for the invoice.' : null} />
-      <Field label="Address (you can leave it empty)" value={address} onChangeText={setAddress} multiline placeholder="Street, barangay, city" />
+      <Field label="Contact number" optional value={phone} onChangeText={setPhone} keyboardType="phone-pad" inputMode="tel" autoComplete="tel" placeholder="0917 123 4567" />
+      <Field label="Address" optional value={address} onChangeText={setAddress} multiline placeholder="Street, barangay, city" />
       <View style={styles.actions}>
         <Button label="Make the invoice" onPress={save} style={styles.grow} />
         <Button label="Cancel" variant="ghost" onPress={() => setOpen(false)} />

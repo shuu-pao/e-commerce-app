@@ -15,6 +15,7 @@ import { loadFromDevice } from '@/data/store';
 import { authLinkAtStart, forgetAuthLink } from '@/data/supabase';
 import { startSync, syncEnabled } from '@/data/sync';
 import { hideBoot } from '@/ui/boot';
+import { AutoSwitch, EventStatusBar } from '@/ui/EventStatus';
 import { Catalog } from '@/ui/Catalog';
 import { SetPassword } from '@/ui/SetPassword';
 import { MENU_WIDTH, Sidebar, SLIM_MENU_WIDTH, slimMenuOn } from '@/ui/Sidebar';
@@ -110,35 +111,40 @@ function AppDrawer() {
   const pathname = usePathname();
   const slim = permanent && slimMenuOn(pathname);
   return (
-    <Drawer
-      drawerContent={(props) => <Sidebar {...props} permanent={permanent} slim={slim} />}
-      backBehavior="history"
-      screenOptions={{
-        drawerType: permanent ? 'permanent' : 'front',
-        headerLeft: permanent ? () => null : undefined, // no menu button while the sidebar is always open
-        drawerStyle: { width: slim ? SLIM_MENU_WIDTH : MENU_WIDTH, backgroundColor: colors.surface, borderRightWidth: 0 },
-        overlayColor: colors.scrim,
-        headerShadowVisible: false,
-        headerStyle: { backgroundColor: colors.white, borderBottomWidth: 1, borderBottomColor: colors.line },
-        headerTitleStyle: { fontFamily: fonts.bold, fontSize: 18, color: colors.ink },
-        headerTintColor: colors.ink,
-        sceneStyle: { backgroundColor: colors.white },
-      }}
-    >
-      <Drawer.Screen name="index" options={{ title: 'caracebu' }} />
-      <Drawer.Screen name="sell" options={{ title: 'Sell' }} />
-      <Drawer.Screen name="checkout" options={{ title: 'Checkout' }} />
-      <Drawer.Screen name="home" options={{ title: 'Home' }} />
-      <Drawer.Screen name="orders/index" options={{ title: 'All orders' }} />
-      <Drawer.Screen name="orders/[id]" options={{ title: 'Order' }} />
-      <Drawer.Screen name="reports" options={{ title: 'Reports' }} />
-      <Drawer.Screen name="products/index" options={{ title: 'Products' }} />
-      <Drawer.Screen name="products/[id]" options={{ title: 'Product' }} />
-      <Drawer.Screen name="categories" options={{ title: 'Categories' }} />
-      <Drawer.Screen name="events" options={{ title: 'Events' }} />
-      <Drawer.Screen name="shop" options={{ title: 'Shop details' }} />
-      <Drawer.Screen name="document" options={{ title: 'Invoice' }} />
-    </Drawer>
+    <View style={{ flex: 1 }}>
+      <Drawer
+        drawerContent={(props) => <Sidebar {...props} permanent={permanent} slim={slim} />}
+        backBehavior="history"
+        screenOptions={{
+          drawerType: permanent ? 'permanent' : 'front',
+          headerLeft: permanent ? () => null : undefined, // no menu button while the sidebar is always open
+          // Which event is on, on every page (round 9 question 5).
+          headerRight: () => <EventStatusBar />,
+          drawerStyle: { width: slim ? SLIM_MENU_WIDTH : MENU_WIDTH, backgroundColor: colors.surface, borderRightWidth: 0 },
+          overlayColor: colors.scrim,
+          headerShadowVisible: false,
+          headerStyle: { backgroundColor: colors.white, borderBottomWidth: 1, borderBottomColor: colors.line },
+          headerTitleStyle: { fontFamily: fonts.bold, fontSize: 18, color: colors.ink },
+          headerTintColor: colors.ink,
+          sceneStyle: { backgroundColor: colors.white },
+        }}
+      >
+        <Drawer.Screen name="index" options={{ title: 'caracebu' }} />
+        <Drawer.Screen name="sell" options={{ title: 'Sell' }} />
+        <Drawer.Screen name="checkout" options={{ title: 'Checkout' }} />
+        <Drawer.Screen name="home" options={{ title: 'Home' }} />
+        <Drawer.Screen name="orders/index" options={{ title: 'All orders' }} />
+        <Drawer.Screen name="orders/[id]" options={{ title: 'Order' }} />
+        <Drawer.Screen name="reports" options={{ title: 'Reports' }} />
+        <Drawer.Screen name="products/index" options={{ title: 'Products' }} />
+        <Drawer.Screen name="products/[id]" options={{ title: 'Product' }} />
+        <Drawer.Screen name="categories" options={{ title: 'Categories' }} />
+        <Drawer.Screen name="events" options={{ title: 'Events' }} />
+        <Drawer.Screen name="shop" options={{ title: 'Shop details' }} />
+        <Drawer.Screen name="document" options={{ title: 'Invoice' }} />
+      </Drawer>
+      <AutoSwitch />
+    </View>
   );
 }
 
