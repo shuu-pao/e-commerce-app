@@ -143,9 +143,15 @@ language sql stable security definer set search_path = '' as $$
       where o.collection = 'orders' and not o.deleted
     ) x group by variant_id
   ),
+  -- A colour can be hidden on its own (round 10: sold out or not ready yet); a product whose
+  -- colours are all hidden drops out. Same rules as src/domain/catalog.ts.
   shown as (
     select p.data as d from public.records p
     where p.collection = 'products' and not p.deleted and coalesce((p.data->>'showInCatalog')::boolean, false)
+      and exists (
+        select 1 from jsonb_array_elements(p.data->'variants') v
+        where not coalesce((v->>'hiddenInCatalog')::boolean, false)
+      )
   ),
   -- Photos after the covers, of shown products only. ponytail: hashes each photo on every call
   -- (about 0.2 ms each); store the file name in the record if the catalog ever gets slow.
@@ -189,11 +195,13 @@ language sql stable security definer set search_path = '' as $$
           ) order by t.ord)
           from jsonb_array_elements(d->'variants') with ordinality as t(v, ord)
           left join left_by_variant s on s.variant_id = v->>'id'
+          where not coalesce((v->>'hiddenInCatalog')::boolean, false)
         ),
         'stock', public.stock_status((
           select coalesce(sum(greatest(s.n, 0)), 0)
           from jsonb_array_elements(d->'variants') v
           join left_by_variant s on s.variant_id = v->>'id'
+          where not coalesce((v->>'hiddenInCatalog')::boolean, false)
         ))
       ) order by d->>'name')
       from shown

@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
+import { catalogColours, hiddenColourNames, inCatalog } from './catalog.ts';
 import { change, checkoutProblems, discountAmount, formatOrderNumber, nextOrderNumber, quickCash, stillEditable, totals } from './checkout.ts';
 import { ordersToCsv } from './csv.ts';
 import { addMonths, dateKey, formatRange, isDateKey, monthEnd, weekStart } from './dates.ts';
@@ -222,4 +223,16 @@ test('dates: short ranges for filter buttons', () => {
   assert.match(formatRange('2026-11-16', '2026-11-22', '2026-11-23'), /^Nov 16\s*[–-]\s*22$/);
   assert.match(formatRange('2026-11-23', '2026-11-23', '2026-11-23'), /^Nov 23$/);
   assert.match(formatRange('2025-12-30', '2026-01-02', '2026-11-23'), /2025.*2026/);
+});
+
+test('catalog: hidden colours drop out, and a product with every colour hidden is not shown', () => {
+  const v = (name: string, hiddenInCatalog?: boolean) => ({ name, hiddenInCatalog });
+  const clip = { showInCatalog: true, variants: [v('Yellow'), v('Pink', true), v('White', false)] };
+  assert.deepEqual(catalogColours(clip.variants).map((x) => x.name), ['Yellow', 'White']);
+  assert.deepEqual(hiddenColourNames(clip), ['Pink']);
+  assert.equal(inCatalog(clip), true);
+  assert.equal(inCatalog({ ...clip, showInCatalog: false }), false);
+  assert.equal(inCatalog({ showInCatalog: true, variants: [v('Pink', true), v('Blue', true)] }), false);
+  // Records saved before round 10 have no flag: every colour shows.
+  assert.equal(inCatalog({ showInCatalog: true, variants: [v('')] }), true);
 });

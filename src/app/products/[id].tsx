@@ -13,6 +13,7 @@ import { useAppState, useLive, useStockLeft } from '@/data/hooks';
 import { adjustStock, newId, remove, save, savePhotos } from '@/data/store';
 import { pickSquarePhotos } from '@/lib/photo';
 import { Button } from '@/ui/Button';
+import { CatalogToggle } from '@/ui/CatalogToggle';
 import { ConfirmDialog } from '@/ui/ConfirmDialog';
 import { Field, type FieldInput } from '@/ui/Field';
 import { Photo } from '@/ui/Photo';
@@ -53,6 +54,8 @@ interface VariantForm {
    */
   shownStock: number;
   isNew: boolean;
+  /** Left out of the catalog on its own (round 10). Only offered with 2 or more colours. */
+  hidden: boolean;
 }
 
 function Editor({ product }: { product: Product | undefined }) {
@@ -75,7 +78,8 @@ function Editor({ product }: { product: Product | undefined }) {
         stockText: String(stock.get(v.id) ?? 0),
         shownStock: stock.get(v.id) ?? 0,
         isNew: false,
-      })) ?? [{ id: newId(), name: '', photos: [], stockText: '0', shownStock: 0, isNew: true }],
+        hidden: !!v.hiddenInCatalog,
+      })) ?? [{ id: newId(), name: '', photos: [], stockText: '0', shownStock: 0, isNew: true, hidden: false }],
   );
   const [tried, setTried] = useState(false);
   const [busyPhoto, setBusyPhoto] = useState<string | null>(null);
@@ -88,7 +92,7 @@ function Editor({ product }: { product: Product | undefined }) {
     name !== opened.name || description !== opened.description || priceText !== opened.priceText || showInCatalog !== opened.showInCatalog ||
     categoryIds.join() !== opened.categoryIds.join() || photos !== opened.photos ||
     variants.length !== opened.variants.length ||
-    variants.some((v, i) => v.name !== opened.variants[i]?.name || v.stockText !== opened.variants[i]?.stockText || v.photos !== opened.variants[i]?.photos);
+    variants.some((v, i) => v.name !== opened.variants[i]?.name || v.stockText !== opened.variants[i]?.stockText || v.photos !== opened.variants[i]?.photos || v.hidden !== opened.variants[i]?.hidden);
   // Save jumps to the first field that needs fixing (small fixes: the message alone was at the very bottom).
   const nameRef = useRef<FieldInput>(null);
   const priceRef = useRef<FieldInput>(null);
@@ -149,7 +153,8 @@ function Editor({ product }: { product: Product | undefined }) {
       price,
       categoryIds,
       photo: photos[0]?.uri ?? null,
-      variants: variants.map((v) => ({ id: v.id, name: v.name.trim(), photo: v.photos[0]?.uri ?? null })),
+      // One colour left: its flag goes, so the product can't vanish from the catalog with no button to bring it back.
+      variants: variants.map((v) => ({ id: v.id, name: v.name.trim(), photo: v.photos[0]?.uri ?? null, ...(multi && v.hidden ? { hiddenInCatalog: true } : {}) })),
       showInCatalog,
     });
     savePhotos(id, [{ variantId: null, items: photos }, ...variants.map((v) => ({ variantId: v.id, items: v.photos }))]);
@@ -259,7 +264,7 @@ function Editor({ product }: { product: Product | undefined }) {
 
       <Card>
         <Txt variant="heading">{multi ? 'Colours and stock' : 'Stock'}</Txt>
-        <Txt variant="small">Type how many you have now. A colour at 0 shows as Sold out. Up to {MAX_COLOUR_PHOTOS} photos per colour.</Txt>
+        <Txt variant="small">Type how many you have now. A colour at 0 shows as Sold out. Up to {MAX_COLOUR_PHOTOS} photos per colour.{multi ? ' Tap "In catalog" to hide a colour from customers; you can still sell it.' : ''}</Txt>
         {variants.map((v, i) => (
           <View key={v.id} style={styles.variant}>
             <View style={styles.colourPhotos}>
@@ -283,15 +288,22 @@ function Editor({ product }: { product: Product | undefined }) {
                 </Pressable>
               ) : null}
             </View>
-            <Field
-              label={multi ? `Colour ${i + 1}` : 'Colour (optional)'}
-              value={v.name}
-              onChangeText={(t) => setVariant(i, { name: t })}
-              placeholder={multi ? 'e.g. Yellow' : 'Leave empty if there are no colours'}
-              error={tried ? errors.variant(i) : null}
-              inputRef={(el) => { variantRefs.current[v.id] = el; }}
-              style={styles.variantName}
-            />
+            <View style={styles.variantName}>
+              <Field
+                label={multi ? `Colour ${i + 1}` : 'Colour (optional)'}
+                value={v.name}
+                onChangeText={(t) => setVariant(i, { name: t })}
+                placeholder={multi ? 'e.g. Yellow' : 'Leave empty if there are no colours'}
+                error={tried ? errors.variant(i) : null}
+                inputRef={(el) => { variantRefs.current[v.id] = el; }}
+              />
+              {multi ? (
+                <View style={styles.colourCatalog}>
+                  <CatalogToggle shown={!v.hidden} name={v.name || `colour ${i + 1}`} hiddenLabel="Hidden from catalog" onPress={() => setVariant(i, { hidden: !v.hidden })} />
+                  {v.hidden ? <Txt variant="small" style={styles.colourCatalogNote}>{"Customers don't see this colour."}</Txt> : null}
+                </View>
+              ) : null}
+            </View>
             <Field
               label="In stock"
               accessibilityLabel={`In stock${v.name ? `, ${v.name}` : ''}`}
@@ -319,7 +331,7 @@ function Editor({ product }: { product: Product | undefined }) {
           </View>
         ))}
         <Txt variant="small">The first photo of each colour shows in the cart and on receipts.{showInCatalog ? ` "Low" means the catalog shows Low on stock (${LOW_STOCK} or fewer).` : ''}</Txt>
-        <Button label="Add colour" variant="outline" icon="add" onPress={() => setVariants([...variants, { id: newId(), name: '', photos: [], stockText: '0', shownStock: 0, isNew: true }])} style={styles.addColour} />
+        <Button label="Add colour" variant="outline" icon="add" onPress={() => setVariants([...variants, { id: newId(), name: '', photos: [], stockText: '0', shownStock: 0, isNew: true, hidden: false }])} style={styles.addColour} />
       </Card>
 
       {product ? (
@@ -385,7 +397,9 @@ const styles = StyleSheet.create({
   colourPhotos: { width: 3 * COLOUR_PHOTO + 2 * 10, flexDirection: 'row', gap: 10, marginTop: 22 }, // room for 3, so the colour names line up
   smallRemove: { position: 'absolute', right: -7, top: -7, width: 26, height: 26, borderRadius: 13, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.ink, borderWidth: 2, borderColor: colors.white },
   smallAdd: { width: COLOUR_PHOTO, height: COLOUR_PHOTO, alignItems: 'center', justifyContent: 'center', borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.lineStrong, borderRadius: radius.md },
-  variantName: { flex: 1, minWidth: 180 },
+  variantName: { flex: 1, minWidth: 180, gap: 8 },
+  colourCatalog: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 10 },
+  colourCatalogNote: { flexShrink: 1 },
   variantStock: { width: 140 },
   removeBtn: { width: touch, height: touch, marginTop: 22, alignItems: 'center', justifyContent: 'center' },
   addColour: { alignSelf: 'flex-start' },

@@ -110,6 +110,13 @@ new session won't know it, so record it here in the same turn.
   and the live page serves the new build. Owner devices switch to it the
   next time the app opens (or with Reload). Next: the client tries it on
   her iPad (WebKit and a real iPad are untested).
+- **Round 10 answered by the client and built (2026-12-10), on branch
+  `catalog-hide-colours`, not committed or deployed yet**: hide single
+  colours from the catalog, and an "In catalog" / "Hidden" button on the
+  Products list (Open questions, "Round 10"; Build notes, "Round 10
+  build"). The migration was re-run in Supabase on 2026-12-10 (the
+  developer); the live catalog still showed all 34 products and every
+  colour afterwards, as expected with nothing hidden yet.
 - **Round 9 and 9b answered by the client and built (2026-12-09),
   merged into `main` (PR #5), deployed 2026-12-09**: her answers under
   Open questions ("Round 9", "Round 9b"), how it was built under Build
@@ -231,6 +238,31 @@ dropped the idea.
 7. Swipe left for earlier days, weeks or months (as shown).
 
 ## Build notes (version 1, 2026-10-22)
+
+- **Round 10 build** (2026-12-10, hiding from the catalog). A colour
+  has an optional `hiddenInCatalog` (`src/domain/types.ts`); the rules
+  are in `src/domain/catalog.ts` (tested) and again in `catalog()` in the
+  migration (tested in `test:db`): a hidden colour leaves the catalog with
+  its photos and doesn't count in the product's "Sold out" / "Low on
+  stock", and a product whose colours are all hidden drops out. Sell,
+  stock and receipts ignore the flag. Edit product: `CatalogToggle`
+  (`src/ui/CatalogToggle.tsx`) under each colour's name, only with 2+
+  colours; saving with one colour left clears the flag, so a product
+  can't vanish with no button to bring it back. Products list: the same
+  toggle per row (the eye alone, under the price, on a phone), "Hidden:
+  Pink" under the name, "N in catalog, N hidden" in the count, and an
+  8-second message with Undo (`src/ui/UndoToast.tsx`, now shared with the
+  automatic "Selling at" switch). The owner's device uploads no photos of
+  hidden colours and picks the grid cover from the first shown colour
+  (`publishPhotos`). **Re-run the migration in Supabase before or after
+  deploying** (either order works: without it hidden colours still show;
+  old records have no flag). Tested: `npm test` (35), `npm run test:db`,
+  typecheck, lint, `build:web`; in Brave (device-only) at iPad landscape
+  and phone sizes: hiding Pink on Daisy claw clip and saving, "Hidden:
+  Pink" on the list, the row button with Undo (it doesn't open the
+  product), no colour button on a one-colour product. **Not tested**: the
+  catalog itself against the new `catalog()` (only in PGlite), WebKit and
+  a real iPad.
 
 - **Round 9 build** (2026-12-09, rounds 9 and 9b). Event rules live in
   `src/domain/events.ts` (tested in `events.test.ts`): an event is on
@@ -591,7 +623,37 @@ a client request, publish a proposal page (Before/After screenshots of
 the same screen, questions with an "Other" choice, Copy my answers) and
 build only once she confirms.
 
-Round 9 (2026-12-06, open; proposal page:
+Round 10 (2026-12-10, answered the same day and built; Build notes,
+"Round 10 build"; proposal page:
+https://claude.ai/artifact/FRR8AmgGZ6qygYxSbd8Cau). Her request,
+through the developer: hide **colours** from the catalog, because some
+are sold out or not ready yet (whole products already hide with "Show in
+catalog"; `showInCatalog` is per product, `src/domain/types.ts`).
+Proposal: an "In catalog" / "Hidden from catalog" button under each
+colour's name in Edit product; a hidden colour drops out of the catalog
+product page and still sells on Sell. Questions: 1 as shown; 2 should
+sold-out colours hide by themselves (at 0, back when restocked) or stay
+"Sold out" until she hides them (as now, round 3 decision). Pictures:
+Edit product from the device-only server with the buttons drawn in; the
+catalog from the live site (visitor, Ruffles Pastel Pouch, Pink and
+Purple removed in the browser). Developer-level, not on the page: the
+flag goes on the variant record and needs a migration change
+(`catalog()` must skip hidden variants, and a product whose colours are
+all hidden should drop out); stock and receipts unchanged. Section 2
+(the developer liked the first draft's idea, 2026-12-10): on the
+Products list, an "In catalog" / "Hidden" button on each row (one tap
+toggles `showInCatalog`, with an Undo message, so a stray tap on the
+iPad is easy to take back), a grey "Hidden: Pink" line naming hidden
+colours (like "Sold out: Pink"; Sell's colour picker gets no hidden
+tag, since every colour still sells there), and the count
+line "9 products · 6 in catalog, 3 hidden". Question 3: as shown, or no
+change. No migration change for this part.
+
+Her answers (2026-12-10): 1 yes, as shown; 2 no, she hides sold-out
+colours herself, and until she does they keep showing "Sold out" (the
+round 3 rule stands); 3 yes, as shown.
+
+Round 9 (2026-12-06, answered 2026-12-09; proposal page:
 https://claude.ai/artifact/RUKPS75Bs4RLhzbgVGffKf). Her request, through
 the developer, with a screenshot of Checkout on her iPad: the Event list
 at Checkout is getting too long; show only the events on today, using
@@ -1056,3 +1118,5 @@ and the desktop it's a sidebar that stays open.
 | 2026-12-09 | Round 9b: All orders' and Reports' event filters show today's events, Online and No event, the rest under "Other events"; on All orders an event sets the dates to its days, with a Day row (client) |
 | 2026-12-09 | The automatic switch moves to an event once per device and offers Undo; event "Rename" became "Edit" (name, dates, hours) (developer default) |
 | 2026-11-23 | No in-app number pad for Cash received: iPads have no system number pad, and the developer dropped it (developer) |
+| 2026-12-10 | Round 10: each colour can be hidden from the catalog (sold out or not ready yet) and still sells on Sell; sold-out colours don't hide by themselves, they show "Sold out" until she hides them; the Products list gets an "In catalog" / "Hidden" button per product, with Undo, and names hidden colours (client) |
+| 2026-12-10 | A product whose colours are all hidden drops out of the catalog; the colour button shows only with 2+ colours (developer default) |

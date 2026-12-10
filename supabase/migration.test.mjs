@@ -156,4 +156,24 @@ await db.exec('reset role;');
 assert.ok(!JSON.stringify(cat3).includes('0917'), 'shop details stay private');
 assert.equal(cat3.products[0].variants[0].stock, 'out', 'yellow: 8 - 2 sold - 6 held = sold out');
 
+// 13. Hidden colours (round 10): a hidden colour leaves the catalog with its photos and doesn't
+// count in the product's stock; a product with every colour hidden drops out.
+const later = (r) => ({ ...r, updated_at: '2026-12-10T00:00:00.000Z', data: { ...r.data, updatedAt: '2026-12-10T00:00:00.000Z' } });
+const P3 = 'eeeeeeee-0000-4000-8000-000000000003';
+await push(OWNER, [
+  later(rec('products', P1, { name: 'Daisy claw clip', description: 'Acetate', price: 12000, categoryIds: ['eeeeeeee-0000-4000-8000-000000000031'], photo, showInCatalog: true,
+    variants: [{ id: 'v-yellow', name: 'Yellow', photo: null, hiddenInCatalog: false }, { id: 'v-white', name: 'White', photo: null, hiddenInCatalog: true }, { id: 'v-pink', name: 'Pink', photo: null }] })),
+  later(rec('products', P3, { name: 'Not ready', description: '', price: 100, categoryIds: [], photo: null, showInCatalog: true,
+    variants: [{ id: 'v-n1', name: 'Red', photo: null, hiddenInCatalog: true }, { id: 'v-n2', name: 'Blue', photo: null, hiddenInCatalog: true }] })),
+]);
+await db.exec('set role anon;');
+const cat4 = (await db.query('select public.catalog() as c')).rows[0].c;
+await db.exec('reset role;');
+assert.deepEqual(cat4.products.map((p) => p.name), ['Daisy claw clip'], 'a product with every colour hidden drops out');
+const daisy4 = cat4.products[0];
+assert.deepEqual(daisy4.variants.map((v) => v.name), ['Yellow', 'Pink'], 'white hidden; a colour without the flag shows');
+assert.deepEqual(daisy4.variants.map((v) => v.photos), [[], []], 'the hidden colour\'s photos leave with it');
+assert.equal(daisy4.stock, 'out', 'yellow 0 + pink 0: sold out to customers, though hidden white has 3');
+assert.ok(!JSON.stringify(cat4).includes(hash('data:image/jpeg;base64,WHITE')));
+
 console.log('SQL migration: all checks passed');

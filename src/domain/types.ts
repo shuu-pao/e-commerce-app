@@ -20,6 +20,8 @@ export interface Variant {
   name: string;
   /** Square JPEG as a data URL, or null. */
   photo: string | null;
+  /** Left out of the public catalog (sold out or not ready yet; round 10). Sell still lists it. */
+  hiddenInCatalog?: boolean;
 }
 
 export interface Product extends BaseRecord {

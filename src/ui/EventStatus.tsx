@@ -8,6 +8,7 @@ import { updateSettings } from '@/data/store';
 
 import { colors, radius } from './theme';
 import { Txt } from './Txt';
+import { UndoToast } from './UndoToast';
 import { useNow } from './useNow';
 
 /** Dot colours (developer, round 9): green on now, amber coming up, grey ended or none. */
@@ -83,20 +84,12 @@ export function AutoSwitch() {
   if (!show || !last) return null;
   const name = events.find((e) => e.id === last.id)?.name ?? '';
   return (
-    <View style={styles.toastWrap} pointerEvents="box-none">
-      <View style={styles.toast} accessibilityRole="alert">
-        <View style={[styles.dot, { backgroundColor: STATUS_TONES.live.dot }]} />
-        <Txt color={colors.white} style={{ flexShrink: 1 }}>
-          Now selling at <Txt weight="bold" color={colors.white}>{name}</Txt>
-        </Txt>
-        <Pressable accessibilityRole="button" onPress={() => { updateSettings({ currentEventId: last.from }); setDismissed(last.at); }} style={styles.toastButton}>
-          <Txt weight="bold" color="#F7C6D4">Undo</Txt>
-        </Pressable>
-        <Pressable accessibilityRole="button" accessibilityLabel="Close" onPress={() => setDismissed(last.at)} style={styles.toastButton}>
-          <Txt weight="bold" color={colors.white}>OK</Txt>
-        </Pressable>
-      </View>
-    </View>
+    <UndoToast onUndo={() => { updateSettings({ currentEventId: last.from }); setDismissed(last.at); }} onClose={() => setDismissed(last.at)}>
+      <View style={[styles.dot, { backgroundColor: STATUS_TONES.live.dot }]} />
+      <Txt color={colors.white} style={{ flexShrink: 1 }}>
+        Now selling at <Txt weight="bold" color={colors.white}>{name}</Txt>
+      </Txt>
+    </UndoToast>
   );
 }
 
@@ -109,7 +102,4 @@ const styles = StyleSheet.create({
   tagSmall: { fontSize: 11 },
   name: { fontSize: 13, flexShrink: 1, minWidth: 0 },
   nameSmall: { fontSize: 12 },
-  toastWrap: { position: 'absolute', left: 0, right: 0, bottom: 24, alignItems: 'center', paddingHorizontal: 16 },
-  toast: { flexDirection: 'row', alignItems: 'center', gap: 10, maxWidth: 560, paddingLeft: 16, paddingRight: 6, paddingVertical: 6, borderRadius: radius.lg, backgroundColor: colors.ink, boxShadow: '0 10px 30px rgba(31, 26, 28, 0.3)' },
-  toastButton: { minHeight: 40, paddingHorizontal: 10, justifyContent: 'center' },
 });
