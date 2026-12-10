@@ -2,6 +2,7 @@
 // Visitors read it through public.catalog(); the owner's device uploads the photos it lists.
 import { CryptoDigestAlgorithm, digestStringAsync } from 'expo-crypto';
 
+import { catalogColours, inCatalog } from '@/domain/catalog';
 import type { Cents, Id } from '@/domain/types';
 import { shrinkPhoto } from '@/lib/photo';
 
@@ -113,14 +114,17 @@ export async function publishPhotos(): Promise<void> {
   const { products, photos } = store.getState().db;
   const extras = Object.values(photos).filter((r) => !r.deleted && r.photo);
   for (const p of Object.values(products)) {
-    if (p.deleted || !p.showInCatalog) continue;
-    const all = [p.photo, ...p.variants.map((v) => v.photo), ...extras.filter((r) => r.productId === p.id).map((r) => r.photo)];
+    if (p.deleted || !inCatalog(p)) continue;
+    // Only what customers see: a hidden colour's photos stay private (round 10).
+    const colours = catalogColours(p.variants);
+    const shownIds = new Set<string | null>([null, ...colours.map((v) => v.id)]);
+    const all = [p.photo, ...colours.map((v) => v.photo), ...extras.filter((r) => r.productId === p.id && shownIds.has(r.variantId)).map((r) => r.photo)];
     for (const photo of all) {
       if (!photo) continue;
       const path = await pathFor(photo);
       if (!done.has(path)) await put(path, photo.slice(photo.indexOf(',') + 1));
     }
-    const cover = p.photo ?? p.variants[0]?.photo; // the grid's photo, as loadCatalog picks it
+    const cover = p.photo ?? colours[0]?.photo; // the grid's photo, as loadCatalog picks it from what catalog() sends
     if (!cover) continue;
     const grid = gridName(await pathFor(cover));
     if (done.has(grid)) continue;
