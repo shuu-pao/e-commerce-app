@@ -110,13 +110,20 @@ new session won't know it, so record it here in the same turn.
   and the live page serves the new build. Owner devices switch to it the
   next time the app opens (or with Reload). Next: the client tries it on
   her iPad (WebKit and a real iPad are untested).
-- **Round 10 answered by the client and built (2026-12-10), on branch
-  `catalog-hide-colours`, not committed or deployed yet**: hide single
+- **Round 10 answered by the client and built (2026-12-10), merged
+  into `main` (PR #6), deployed 2026-12-10**: hide single
   colours from the catalog, and an "In catalog" / "Hidden" button on the
   Products list (Open questions, "Round 10"; Build notes, "Round 10
   build"). The migration was re-run in Supabase on 2026-12-10 (the
   developer); the live catalog still showed all 34 products and every
-  colour afterwards, as expected with nothing hidden yet.
+  colour afterwards, as expected with nothing hidden yet. Deploy: `deploy
+  --prod` left the address on the old build again (as on 2026-11-19);
+  `deploy:alias --prod --id r7y7msxsqt` switched it at once (checked by
+  its `entry-….js` name; one visit logged a single 500 during the
+  switch, the next two were clean). Owner devices switch the next time
+  the app opens (or with Reload). Next: the client tries hiding a colour
+  and the Products list button on her iPad (WebKit and a real iPad are
+  untested).
 - **Round 9 and 9b answered by the client and built (2026-12-09),
   merged into `main` (PR #5), deployed 2026-12-09**: her answers under
   Open questions ("Round 9", "Round 9b"), how it was built under Build
