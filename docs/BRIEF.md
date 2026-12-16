@@ -110,6 +110,11 @@ new session won't know it, so record it here in the same turn.
   and the live page serves the new build. Owner devices switch to it the
   next time the app opens (or with Reload). Next: the client tries it on
   her iPad (WebKit and a real iPad are untested).
+- **Lost login on the iPad (2026-12-16), fixed and deployed the same
+  day** (branch `fix-lost-login`): her iPad (Chrome) showed "Not synced:
+  This login isn't on the shop's owner list" although her login is on
+  it. Build notes, "Lost login fix". Next: the client opens the app on
+  the iPad, signs in again, and the waiting changes upload.
 - **Round 10 answered by the client and built (2026-12-10), merged
   into `main` (PR #6), deployed 2026-12-10**: hide single
   colours from the catalog, and an "In catalog" / "Hidden" button on the
@@ -245,6 +250,25 @@ dropped the idea.
 7. Swipe left for earlier days, weeks or months (as shown).
 
 ## Build notes (version 1, 2026-10-22)
+
+- **Lost login fix** (2026-12-16). From the Supabase logs: since
+  2026-12-15 16:47 UTC every upload from her iPad (Chrome, CriOS) came
+  with no login, only the publishable key (401, `42501 permission denied
+  for function push_records`), while her iPhone uploaded fine. The iPad
+  never tried to renew its login and the auth logs show no sign-out or
+  password change, so the saved Supabase session (localStorage) vanished
+  on the device while the app's IndexedDB data stayed; why is unknown
+  (perhaps Chrome clearing site data). Two app bugs kept her stuck: the
+  401 check looked for `status` on the error, which supabase-js puts
+  beside it, and every 42501 read as "not on the owner list"; Sign out
+  is blocked while changes wait, so she couldn't sign in again. Now
+  `syncNow` checks for a saved session first, errors carry the HTTP
+  status, and `classifySyncError()` (`src/domain/syncError.ts`, tested)
+  sends 401s to the sign-in screen (data and outbox kept) and keeps the
+  owner-list text for 403s. Tested: `npm test` (40), typecheck, lint,
+  `build:web`; in Brave against a pretend Supabase: session removed,
+  then reload opens "Sign in to sell" with no anonymous uploads, and
+  signing in uploads the waiting changes. Not tested on a real iPad.
 
 - **Round 10 build** (2026-12-10, hiding from the catalog). A colour
   has an optional `hiddenInCatalog` (`src/domain/types.ts`); the rules
