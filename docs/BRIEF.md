@@ -110,11 +110,14 @@ new session won't know it, so record it here in the same turn.
   and the live page serves the new build. Owner devices switch to it the
   next time the app opens (or with Reload). Next: the client tries it on
   her iPad (WebKit and a real iPad are untested).
-- **Round 11 answered by the client and built (2026-12-18)** on branch
-  `order-tags` (made from `fix-lost-login`, which isn't merged into
-  `main` yet): order tags (Open questions, "Round 11"; Build notes,
-  "Round 11 build"). No migration change. Pushed, PR #8 open
-  (not merged or deployed yet).
+- **Round 11 answered by the client and built (2026-12-18), merged
+  into `main` (PR #8, which also brought in the lost-login fix),
+  deployed 2026-12-18**: order tags (Open questions, "Round 11"; Build
+  notes, "Round 11 build"). No migration change. `deploy --prod`
+  switched the address at once this time (checked by its `entry-….js`
+  name). Owner devices switch the next time the app opens (or with
+  Reload). Next: the client tries tags on her iPad (WebKit and a real
+  iPad are untested).
 - **Lost login on the iPad (2026-12-16), fixed and deployed the same
   day** (branch `fix-lost-login`): her iPad (Chrome) showed "Not synced:
   This login isn't on the shop's owner list" although her login is on
