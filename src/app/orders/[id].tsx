@@ -10,13 +10,14 @@ import { formatPeso } from '@/domain/money';
 import type { Order } from '@/domain/types';
 import { paymentLabel } from '@/domain/types';
 import { useAppState, useEventName } from '@/data/hooks';
-import { cartEditOrder, makeInvoice, remove, saveNote } from '@/data/store';
+import { cartEditOrder, makeInvoice, remove, saveNote, saveTag } from '@/data/store';
 import { syncEnabled } from '@/data/sync';
 import { Button } from '@/ui/Button';
 import { Checkbox } from '@/ui/Checkbox';
 import { ConfirmDialog } from '@/ui/ConfirmDialog';
 import { Field } from '@/ui/Field';
 import { OrderLines } from '@/ui/OrderLines';
+import { TagPicker } from '@/ui/OrderTag';
 import { Card, Empty, Row, Screen } from '@/ui/Screen';
 import { colors, fonts, radius } from '@/ui/theme';
 import { Txt } from '@/ui/Txt';
@@ -77,6 +78,8 @@ export default function OrderSummary() {
           <Button label="Mark as paid" size="lg" icon="checkmark" onPress={() => (cartBusy ? setAsk('pay') : pay())} style={styles.statusButton} />
         </View>
       ) : null}
+
+      <TagCard key={order.id + '-tag'} order={order} />
 
       <Card>
         <OrderLines lines={order.lines} />
@@ -173,6 +176,24 @@ function PlacedBox({ order, title, total, changeDue, onNew }: { order: Order; ti
       </View>
       <Button label="New order" size="lg" onPress={onNew} style={styles.placedButton} />
     </View>
+  );
+}
+
+/**
+ * Where the order stands (round 11). Orders with a buyer (online or invoiced) show the tags; a sale at
+ * the table needs none (her answer), so it only gets a small "Add a tag" until one is picked.
+ */
+function TagCard({ order }: { order: Order }) {
+  const [open, setOpen] = useState(false);
+  if (!order.tag && !order.buyer && !open) {
+    return <Button label="Add a tag" variant="ghost" icon="add" onPress={() => setOpen(true)} style={styles.makeInvoice} />;
+  }
+  return (
+    <Card>
+      <Txt variant="label">Tag</Txt>
+      <TagPicker value={order.tag} onChange={(tag) => saveTag(order, tag)} />
+      <Txt variant="small">{order.tag ? 'Tap a tag to change it. Tap it again to take it off.' : 'Tap a tag to pick it. It shows in All orders.'}</Txt>
+    </Card>
   );
 }
 

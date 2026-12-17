@@ -120,9 +120,9 @@ test('shop details: what is still missing', () => {
 
 test('csv: not-paid orders say so', () => {
   const csv = ordersToCsv([order()], () => 'Online');
-  assert.ok(csv.split('\r\n')[0].endsWith(',Status,Note'));
-  assert.ok(csv.split('\r\n')[1].endsWith(',Not paid,'));
-  assert.ok(ordersToCsv([order({ notPaid: false })], () => '').split('\r\n')[1].endsWith(',Paid,'));
+  assert.ok(csv.split('\r\n')[0].endsWith(',Status,Tag,Note'));
+  assert.ok(csv.split('\r\n')[1].endsWith(',Not paid,,'));
+  assert.ok(ordersToCsv([order({ notPaid: false })], () => '').split('\r\n')[1].endsWith(',Paid,,'));
 });
 
 test('pdf: one page, the picture filling it, offsets that readers can follow', () => {
