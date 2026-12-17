@@ -124,7 +124,12 @@ export interface Order extends BaseRecord {
   note?: string;
   /** Print the note on the Invoice and Payment receipt (round 8: a switch per order, off unless she turns it on). */
   noteOnDocs?: boolean;
+  /** Where the order stands, picked on the order page (round 11, src/domain/tags.ts). No tag unless she picks one. */
+  tag?: OrderTag;
 }
+
+/** Order tags (round 11): To confirm, For pickup / delivery / shipping, then Picked up, Shipped, Delivered. */
+export type OrderTag = 'confirm' | 'pickup' | 'delivery' | 'shipping' | 'pickedUp' | 'shipped' | 'delivered';
 
 /** A bank or e-wallet account the invoice asks the buyer to pay into. */
 export interface PayAccount {

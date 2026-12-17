@@ -6,7 +6,7 @@ import { randomUUID } from 'expo-crypto';
 import { nextOrderNumber, stillEditable } from '@/domain/checkout';
 import { mergeRemote, nextStamp, type Tables } from '@/domain/merge';
 import { planPhotos, type PhotoItem } from '@/domain/photos';
-import type { Buyer, CollectionName, Collections, Id, Order, OrderLine, Product, ShopDetails, ShopEvent, StockAdjustment } from '@/domain/types';
+import type { Buyer, CollectionName, Collections, Id, Order, OrderLine, OrderTag, Product, ShopDetails, ShopEvent, StockAdjustment } from '@/domain/types';
 import { COLLECTIONS, ONLINE_EVENT_ID, SHOP_ID } from '@/domain/types';
 
 import * as storage from './storage';
@@ -293,6 +293,8 @@ export function placeOrder(draft: OrderDraft): Order {
   const now = new Date().toISOString();
   const [order] = save('orders', {
     ...withPaidAt(draft, editing, now),
+    // Checkout has no tag field: Edit order and Mark as paid keep the order's tag (round 11).
+    ...(editing?.tag ? { tag: editing.tag } : {}),
     id: editing?.id ?? newId(),
     number: editing?.number ?? nextOrderNumber(Object.values(state.db.orders)),
     createdAt: editing?.createdAt ?? now,
@@ -317,6 +319,11 @@ function withPaidAt(draft: OrderDraft, before: Order | undefined, now: string): 
 export function saveNote(order: Order, note: string, onDocs: boolean) {
   const text = note.trim();
   save('orders', { ...order, note: text || undefined, noteOnDocs: text && onDocs ? true : undefined });
+}
+
+/** Sets the order's tag (round 11), or takes it off with null. */
+export function saveTag(order: Order, tag: OrderTag | null) {
+  save('orders', { ...order, tag: tag ?? undefined });
 }
 
 /** Ticks "Make an invoice" on an order already placed (Order summary). */

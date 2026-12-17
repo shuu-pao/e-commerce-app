@@ -110,6 +110,16 @@ new session won't know it, so record it here in the same turn.
   and the live page serves the new build. Owner devices switch to it the
   next time the app opens (or with Reload). Next: the client tries it on
   her iPad (WebKit and a real iPad are untested).
+- **Round 11 answered by the client and built (2026-12-18)** on branch
+  `order-tags` (made from `fix-lost-login`, which isn't merged into
+  `main` yet): order tags (Open questions, "Round 11"; Build notes,
+  "Round 11 build"). No migration change. Pushed, PR #8 open
+  (not merged or deployed yet).
+- **Lost login on the iPad (2026-12-16), fixed and deployed the same
+  day** (branch `fix-lost-login`): her iPad (Chrome) showed "Not synced:
+  This login isn't on the shop's owner list" although her login is on
+  it. Build notes, "Lost login fix". Next: the client opens the app on
+  the iPad, signs in again, and the waiting changes upload.
 - **Round 10 answered by the client and built (2026-12-10), merged
   into `main` (PR #6), deployed 2026-12-10**: hide single
   colours from the catalog, and an "In catalog" / "Hidden" button on the
@@ -245,6 +255,50 @@ dropped the idea.
 7. Swipe left for earlier days, weeks or months (as shown).
 
 ## Build notes (version 1, 2026-10-22)
+
+- **Round 11 build** (2026-12-18, order tags). `Order.tag` (optional,
+  `OrderTag` in `src/domain/types.ts`); the seven tags, their order and
+  stage (wait amber, todo berry, done green with ✓) in
+  `src/domain/tags.ts` (tested: names, counts, an unknown tag from a
+  newer app version shows as none). A tag has no effect on stock, sales
+  or the documents: To confirm orders hold their pieces like any order
+  (developer default; she cancels the order if the buyer backs out).
+  Order page: `TagCard` under the status box, tap a tag to pick it, tap
+  it again to take it off (`saveTag()`, `src/data/store.ts`); orders
+  without a buyer and without a tag (sales at the table, her answer 4)
+  get only a small "Add a tag". `placeOrder()` keeps the tag, since
+  Checkout has no tag field and Edit order and Mark as paid go through
+  it. All orders: `TagChip` under the buyer (on a phone, first in the
+  chips row), a `TagFilter` row under the event filters with each tag
+  some listed order has and its count (hidden when none has a tag), and
+  "Showing only orders tagged …"; on a phone a round tag button beside
+  Download (filled when a tag is picked) opens the same row, because a
+  third named filter cut all three to "All…". Excel: a Tag column after
+  Status, Note stays last. No migration change. Tested: `npm test`
+  (41), typecheck, lint, `build:web`; in Brave (device-only) at iPad
+  landscape and phone sizes: picking and taking off a tag, Add a tag on
+  an event order, the filter and its counts, Mark as paid keeping To
+  confirm, the phone's tag button. **Not tested**: WebKit and a real
+  iPad.
+
+- **Lost login fix** (2026-12-16). From the Supabase logs: since
+  2026-12-15 16:47 UTC every upload from her iPad (Chrome, CriOS) came
+  with no login, only the publishable key (401, `42501 permission denied
+  for function push_records`), while her iPhone uploaded fine. The iPad
+  never tried to renew its login and the auth logs show no sign-out or
+  password change, so the saved Supabase session (localStorage) vanished
+  on the device while the app's IndexedDB data stayed; why is unknown
+  (perhaps Chrome clearing site data). Two app bugs kept her stuck: the
+  401 check looked for `status` on the error, which supabase-js puts
+  beside it, and every 42501 read as "not on the owner list"; Sign out
+  is blocked while changes wait, so she couldn't sign in again. Now
+  `syncNow` checks for a saved session first, errors carry the HTTP
+  status, and `classifySyncError()` (`src/domain/syncError.ts`, tested)
+  sends 401s to the sign-in screen (data and outbox kept) and keeps the
+  owner-list text for 403s. Tested: `npm test` (40), typecheck, lint,
+  `build:web`; in Brave against a pretend Supabase: session removed,
+  then reload opens "Sign in to sell" with no anonymous uploads, and
+  signing in uploads the waiting changes. Not tested on a real iPad.
 
 - **Round 10 build** (2026-12-10, hiding from the catalog). A colour
   has an optional `hiddenInCatalog` (`src/domain/types.ts`); the rules
@@ -629,6 +683,33 @@ trickle them out one reply at a time. The client answered round 5 on
 a client request, publish a proposal page (Before/After screenshots of
 the same screen, questions with an "Other" choice, Copy my answers) and
 build only once she confirms.
+
+Round 11 (2026-12-17, answered 2026-12-18 and built; Build notes,
+"Round 11 build"; proposal page:
+https://claude.ai/artifact/3oWW49Nqv5SXBCwEHd4pR4). Her request,
+through the developer: "nice to have a tag (to confirm, unpaid order,
+paid, for pickup, for delivery, for shipping, delivered, and shipped)".
+Reading (Claude, for the client to confirm on the page): an order status tag
+for tracking online orders. Unpaid and Paid already show in All orders'
+Payment column (`notPaid`), so the new tag holds the other steps: To
+confirm (amber), For pickup / For delivery / For shipping (berry),
+Shipped / Delivered (green, ✓). One tag per order, picked on the order
+page (a "Tag" card under the status box); in All orders it shows under
+the buyer's name, with a row of tag filters (with counts) under the
+event filters. Questions: 1 as shown; 2 what "To confirm" means (buyer
+hasn't confirmed the order, or the buyer says they paid and she must
+check the money); 3 the done state for pickup ("Picked up" or
+"Delivered"); 4 do event table sales need a tag. Developer-level, not
+on the page: a new optional `tag` field on the order record (no
+migration, records are stored whole); whether To confirm holds stock
+waits on question 2; tags on the Excel download and the phone layout of
+All orders still to draw. Pictures from the device-only server, sample
+buyer names added in the browser to some event orders (both Before and
+After, local data unchanged).
+
+Her answers (2026-12-18): 1 yes, as shown; 2 "To confirm" means the
+buyer hasn't confirmed the order yet; 3 a new "Picked up" tag; 4 no,
+orders sold at her table need no tag (the buyer takes it right away).
 
 Round 10 (2026-12-10, answered the same day and built; Build notes,
 "Round 10 build"; proposal page:
@@ -1127,3 +1208,5 @@ and the desktop it's a sidebar that stays open.
 | 2026-11-23 | No in-app number pad for Cash received: iPads have no system number pad, and the developer dropped it (developer) |
 | 2026-12-10 | Round 10: each colour can be hidden from the catalog (sold out or not ready yet) and still sells on Sell; sold-out colours don't hide by themselves, they show "Sold out" until she hides them; the Products list gets an "In catalog" / "Hidden" button per product, with Undo, and names hidden colours (client) |
 | 2026-12-10 | A product whose colours are all hidden drops out of the catalog; the colour button shows only with 2+ colours (developer default) |
+| 2026-12-18 | Round 11: one tag per order (To confirm, For pickup, For delivery, For shipping, Picked up, Shipped, Delivered), picked on the order page, shown under the buyer in All orders with tag filters; Unpaid and Paid stay in the Payment column; "To confirm" means the buyer hasn't confirmed yet; sales at the table need no tag (client) |
+| 2026-12-18 | Tags don't change stock, sales or the invoice and receipt; the Excel download gets a Tag column after Status; on a phone the tag filter is a round button beside Download (developer default) |

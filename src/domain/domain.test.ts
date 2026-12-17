@@ -13,6 +13,7 @@ import { formatPeso, parsePeso } from './money.ts';
 import { bestSellers, byDay, byPayment, filterOrders, periodRange, shiftPeriod, summarize } from './reports.ts';
 import { matchesOrder, matchesSearch, searchWords } from './search.ts';
 import { stockByVariant } from './stock.ts';
+import { tagCounts, tagInfo } from './tags.ts';
 import type { Order, OrderLine, ProductPhoto, StockAdjustment } from './types.ts';
 
 const line = (over: Partial<OrderLine> = {}): OrderLine => ({
@@ -113,9 +114,20 @@ test('csv: Excel-ready with quoting', () => {
   const csv = ordersToCsv([order({ buyer: { name: 'Ana "AJ" Reyes', address: 'Lahug, Cebu' } })], () => 'Online');
   assert.ok(csv.startsWith('﻿Order,Date,'));
   assert.match(csv, /#0001,2026-10-18,/);
-  assert.match(csv, /"Ana ""AJ"" Reyes",,"Lahug, Cebu",Paid,\r\n$/);
-  assert.match(ordersToCsv([order({ note: 'QR ref 7731, holds pink' })], () => ''), /,Paid,"QR ref 7731, holds pink"\r\n$/, 'the note is the last column');
+  assert.match(csv, /"Ana ""AJ"" Reyes",,"Lahug, Cebu",Paid,,\r\n$/);
+  assert.match(ordersToCsv([order({ note: 'QR ref 7731, holds pink' })], () => ''), /,Paid,,"QR ref 7731, holds pink"\r\n$/, 'the note is the last column');
+  assert.match(csv.split('\r\n')[0], /,Status,Tag,Note$/);
+  assert.match(ordersToCsv([order({ tag: 'shipping', note: 'J&T' })], () => ''), /,Paid,For shipping,J&T\r\n$/, 'the tag sits between Status and Note');
   assert.match(csv, /2 × Daisy claw clip \(Yellow\)/);
+});
+
+test('tags: names, counts in the tags\' order, and none for an unknown tag', () => {
+  assert.equal(tagInfo('pickedUp')?.label, 'Picked up');
+  assert.equal(tagInfo(undefined), undefined);
+  assert.equal(tagInfo('lost' as never), undefined, 'a tag from a newer app version shows as no tag');
+  const orders = [order({ tag: 'shipped' }), order({ tag: 'confirm' }), order({ tag: 'shipped' }), order()];
+  assert.deepEqual(tagCounts(orders).map((t) => [t.label, t.count]), [['To confirm', 1], ['Shipped', 2]]);
+  assert.deepEqual(tagCounts([order()]), [], 'no tag row when no order has a tag');
 });
 
 test('merge: newer wins, own uploads coming back clear the outbox, newer local edits stay', () => {

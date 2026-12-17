@@ -9,7 +9,8 @@ import { eventDays } from '@/domain/events';
 import { formatPeso } from '@/domain/money';
 import { byPayment, filterOrders, summarize } from '@/domain/reports';
 import { matchesOrder } from '@/domain/search';
-import type { Order, PaymentMethod } from '@/domain/types';
+import { tagCounts, tagInfo } from '@/domain/tags';
+import type { Order, OrderTag, PaymentMethod } from '@/domain/types';
 import { paymentLabel } from '@/domain/types';
 import { useAppState, useEventName, useLive } from '@/data/hooks';
 import { syncEnabled } from '@/data/sync';
@@ -21,6 +22,7 @@ import { EventFilter, eventFilterItems } from '@/ui/EventMenu';
 import { Icon } from '@/ui/Icon';
 import { pressedState } from '@/ui/a11y';
 import { PAY_COLORS, PayChip } from '@/ui/PayChip';
+import { TagChip, TagFilter } from '@/ui/OrderTag';
 import { Empty } from '@/ui/Screen';
 import { MENU_WIDTH } from '@/ui/Sidebar';
 import { RowsSkeleton, useFirstDownload } from '@/ui/Skeleton';
@@ -46,8 +48,10 @@ export default function Orders() {
   const [query, setQuery] = useState('');
   // Tapping a payment total shows only the orders paid that way, to match QR payments after an event (round 8).
   const [method, setMethod] = useState<PaymentMethod | null>(null);
+  // Round 11: tapping a tag shows only the orders with it.
+  const [tag, setTag] = useState<OrderTag | null>(null);
   // On a phone the filters fold into one row of small buttons (design review 11); these open them.
-  const [open, setOpen] = useState<'dates' | 'event' | null>(null);
+  const [open, setOpen] = useState<'dates' | 'event' | 'tag' | null>(null);
   const firstDownload = useFirstDownload();
   const { width } = useWindowDimensions();
   const table = (width >= WIDE ? width - MENU_WIDTH : width) >= 760;
@@ -65,7 +69,11 @@ export default function Orders() {
     ];
   }, [orders, from, to, eventId, query, searching]);
   const byMethod = useMemo(() => byPayment(paid), [paid]);
-  const shown = useMemo(() => (method ? paid.filter((o) => o.payments.some((p) => p.method === method)) : [...unpaid, ...paid]), [unpaid, paid, method]);
+  const listed = useMemo(() => (method ? paid.filter((o) => o.payments.some((p) => p.method === method)) : [...unpaid, ...paid]), [unpaid, paid, method]);
+  const counts = useMemo(() => tagCounts(listed), [listed]);
+  const shown = useMemo(() => (tag ? listed.filter((o) => o.tag === tag) : listed), [listed, tag]);
+  // The tag row shows once some order in the list has a tag (event sales usually have none).
+  const tagRow = counts.length > 0 || tag !== null;
   const s = summarize(paid);
   const owed = summarize(unpaid);
 
@@ -147,18 +155,31 @@ export default function Orders() {
               </View>
               {eventFilter}
               {dayRow}
+              {tagRow ? <TagFilter counts={counts} value={tag} onChange={setTag} /> : null}
             </>
           ) : (
             <>
               <View style={styles.compact}>
                 <SmallFilter label={formatRange(from, to, today)} open={open === 'dates'} onPress={() => setOpen(open === 'dates' ? null : 'dates')} />
                 <SmallFilter label={eventLabel} open={open === 'event'} onPress={() => setOpen(open === 'event' ? null : 'event')} />
+                {/* Tags as a round button: a third named filter doesn't fit a phone's row (round 11). */}
+                {tagRow ? (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={tag ? `Tag: ${tagInfo(tag)?.label}` : 'Tags'}
+                    aria-expanded={open === 'tag'}
+                    onPress={() => setOpen(open === 'tag' ? null : 'tag')}
+                    style={({ hovered }) => [styles.iconButton, styles.tagButton, tag ? styles.tagButtonOn : open === 'tag' ? styles.smallOpen : hovered && styles.smallHover]}
+                  >
+                    <Icon name="pricetag-outline" size={19} color={tag ? colors.white : colors.accent} />
+                  </Pressable>
+                ) : null}
                 <Pressable
                   accessibilityRole="button"
                   accessibilityLabel="Download to Excel"
                   disabled={!shown.length}
                   onPress={download}
-                  style={({ hovered }) => [styles.iconButton, hovered && styles.smallHover, !shown.length && { opacity: 0.4 }]}
+                  style={({ hovered }) => [styles.iconButton, tagRow && { marginLeft: 0 }, hovered && styles.smallHover, !shown.length && { opacity: 0.4 }]}
                 >
                   <Icon name="download-outline" size={20} color={colors.accent} />
                 </Pressable>
@@ -170,6 +191,8 @@ export default function Orders() {
                 </View>
               ) : open === 'event' ? (
                 <EventFilter label="Event" row={row} other={items.other} value={eventId} onChange={(v) => { pickEvent(v); setOpen(null); }} />
+              ) : open === 'tag' && tagRow ? (
+                <TagFilter counts={counts} value={tag} onChange={(v) => { setTag(v); setOpen(null); }} />
               ) : null}
               {open !== 'dates' ? dayRow : null}
             </>
@@ -206,6 +229,7 @@ export default function Orders() {
             </View>
           ) : null}
           {method ? <Txt variant="small">Showing only orders paid by {paymentLabel(method)}. Tap it again to show all.</Txt> : null}
+          {tag ? <Txt variant="small">Showing only orders tagged {tagInfo(tag)?.label}. Tap it again to show all.</Txt> : null}
           {table && shown.length ? (
             <View style={[styles.row, styles.headRow]}>
               <Txt variant="label" style={styles.cNo}>Order</Txt>
@@ -221,7 +245,7 @@ export default function Orders() {
           ) : null}
         </View>
       }
-      ListEmptyComponent={firstDownload ? <RowsSkeleton /> : <Empty title="No orders" message={searching ? `No orders match "${query.trim()}".` : 'No orders match these dates and event.'} />}
+      ListEmptyComponent={firstDownload ? <RowsSkeleton /> : <Empty title="No orders" message={searching ? `No orders match "${query.trim()}".` : tag ? `No orders tagged ${tagInfo(tag)?.label} on these dates.` : 'No orders match these dates and event.'} />}
       renderItem={({ item }) => <OrderRow order={item} table={table} today={today} unsynced={syncEnabled && !!outbox[`orders/${item.id}`]} eventName={eventName(item.eventId)} />}
     />
   );
@@ -265,7 +289,10 @@ function OrderRow({ order, table, today, unsynced, eventName }: { order: Order; 
     return (
       <Pressable accessibilityRole="link" accessibilityLabel={`Order ${formatOrderNumber(order.number)}, ${formatPeso(t.total)}`} onPress={open} style={({ hovered }) => [styles.row, hovered && styles.hover]}>
         {no}
-        <Txt style={styles.cBuyer} numberOfLines={1} color={order.buyer?.name ? colors.ink : colors.muted}>{order.buyer?.name || '—'}</Txt>
+        <View style={[styles.cBuyer, styles.buyerCell]}>
+          <Txt numberOfLines={1} color={order.buyer?.name ? colors.ink : colors.muted}>{order.buyer?.name || '—'}</Txt>
+          <TagChip tag={order.tag} />
+        </View>
         <View style={[styles.cWhen, styles.whenCell]}>
           <Txt color={colors.body}>{shortDate.format(new Date(order.createdAt))}</Txt>
           <Txt variant="small">{formatTime(order.createdAt)}</Txt>
@@ -293,6 +320,7 @@ function OrderRow({ order, table, today, unsynced, eventName }: { order: Order; 
       {due ? <View style={styles.dueRow}>{due}</View> : null}
       <Txt variant="small">{formatDateTime(order.createdAt)} · {eventName}</Txt>
       <View style={styles.cardPay}>
+        <TagChip tag={order.tag} />
         {chips}
         <Txt variant="small">{t.pieces} {t.pieces === 1 ? 'piece' : 'pieces'}{t.discount ? ` · ${disc} off` : ''}</Txt>
       </View>
@@ -322,6 +350,8 @@ const styles = StyleSheet.create({
   smallText: { fontSize: 14, flexShrink: 1 },
   iconButton: { width: 40, height: 40, marginLeft: 'auto', alignItems: 'center', justifyContent: 'center', borderRadius: 20, borderWidth: 1, borderColor: colors.accent },
   download: { marginLeft: 'auto' },
+  tagButton: { marginLeft: 'auto' },
+  tagButtonOn: { backgroundColor: colors.accent },
   row: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 52, paddingHorizontal: 16, borderBottomWidth: 1, borderBottomColor: colors.line },
   headRow: { minHeight: 40, backgroundColor: colors.surface, borderTopLeftRadius: radius.md, borderTopRightRadius: radius.md },
   hover: { backgroundColor: colors.surface },
@@ -343,6 +373,7 @@ const styles = StyleSheet.create({
   cPay: { width: 128 },
   cDisc: { width: 78, textAlign: 'right' },
   cTotal: { width: 100, textAlign: 'right', fontVariant: ['tabular-nums'] },
+  buyerCell: { gap: 4, paddingVertical: 8, alignItems: 'flex-start' },
   whenCell: { gap: 2, paddingVertical: 8, alignItems: 'flex-start' },
   dueRow: { flexDirection: 'row' },
   duePill: { paddingHorizontal: 8, paddingVertical: 2, borderRadius: radius.pill, backgroundColor: colors.warnBg, color: colors.warnInk, fontSize: 12, lineHeight: 16, overflow: 'hidden' },

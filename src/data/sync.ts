@@ -2,6 +2,7 @@
 // Works offline-first: selling never waits on this. See docs/BRIEF.md, "Offline plan".
 import { AppState as RNAppState, Platform } from 'react-native';
 
+import { classifySyncError } from '@/domain/syncError';
 import type { CollectionName, Collections } from '@/domain/types';
 
 import { publishPhotos } from './catalog';
@@ -26,20 +27,20 @@ function isNetworkError(e: unknown): boolean {
   return /fetch|network|load failed|timed? ?out/i.test(msg);
 }
 
-function message(e: unknown): string {
-  return typeof e === 'object' && e && 'message' in e ? String(e.message) : String(e);
+/** supabase-js returns the HTTP status beside the error, not on it; classifySyncError needs it on. */
+function withStatus(error: object, status: number) {
+  return Object.assign(error, { status });
 }
 
-/** The login itself is no longer valid (password changed elsewhere, session revoked or expired). */
-function loginRejected(e: unknown): boolean {
-  const status = typeof e === 'object' && e && 'status' in e ? Number(e.status) : 0;
-  return status === 401 || /refresh token|auth session missing|jwt expired|invalid jwt|not authenticated/i.test(message(e));
-}
-
-function describe(e: unknown): string {
-  const msg = message(e);
-  if (/row-level security|permission denied|42501/i.test(msg)) return 'This login isn’t on the shop’s owner list. Ask Paolo to add it.';
-  return `Sync failed: ${msg}`;
+/**
+ * The saved login can vanish from the browser while the app's own data stays (seen on an iPad
+ * in Chrome, 2026-12-16): requests then go as an anonymous visitor and the server refuses them.
+ */
+async function hasLogin(): Promise<boolean> {
+  if (!supabase) return false;
+  const { data, error } = await supabase.auth.getSession();
+  if (error) throw error; // offline or a rejected refresh: classifySyncError sorts it out
+  return !!data.session;
 }
 
 function* batches(records: store.RemoteRecord[]) {
@@ -77,8 +78,8 @@ async function push() {
       updated_at: record.updatedAt,
       deleted: !!record.deleted,
     }));
-    const { error } = await supabase.rpc('push_records', { rows });
-    if (error) throw error;
+    const { error, status } = await supabase.rpc('push_records', { rows });
+    if (error) throw withStatus(error, status);
     store.markUploaded(batch.map(({ collection, record }) => ({ collection, id: record.id, updatedAt: record.updatedAt })));
   }
 }
@@ -91,8 +92,8 @@ async function download(since: string, newest: string | null, collection?: Colle
   for (let offset = 0; ; offset += PAGE) {
     let query = supabase.from('records').select('collection, data, synced_at').gt('synced_at', since);
     if (collection) query = query.eq('collection', collection);
-    const { data, error } = await query.order('synced_at').order('id').range(offset, offset + PAGE - 1);
-    if (error) throw error;
+    const { data, error, status } = await query.order('synced_at').order('id').range(offset, offset + PAGE - 1);
+    if (error) throw withStatus(error, status);
     store.applyRemote(
       data.map((row) => ({
         collection: row.collection as CollectionName,
@@ -137,6 +138,7 @@ export async function syncNow(force = false): Promise<void> {
   running = true;
   store.updateSync({ syncing: true });
   try {
+    if (!(await hasLogin())) throw withStatus(new Error('No saved login on this device'), 401);
     await push();
     await pull();
     // The catalog's photos never hold up selling: a failure here only waits for the next sync.
@@ -145,16 +147,18 @@ export async function syncNow(force = false): Promise<void> {
     failures = 0;
     retryAt = 0;
   } catch (e) {
-    if (!isNetworkError(e)) {
-      failures += 1;
-      retryAt = Date.now() + Math.min(60_000 * 2 ** (failures - 1), 15 * 60_000);
-    }
-    if (isNetworkError(e)) store.updateSync({ online: false, error: null });
-    else if (loginRejected(e)) {
+    const failure = classifySyncError(e);
+    if (failure.kind === 'offline') store.updateSync({ online: false, error: null });
+    else if (failure.kind === 'signedOut') {
       // Show the sign-in screen again. Nothing on the device is lost; unsent orders upload after signing in.
+      // No back-off: signing in syncs at once.
       store.updateSync({ online: true, error: null });
       store.updateSettings({ signedInEmail: null });
-    } else store.updateSync({ online: true, error: describe(e) });
+    } else {
+      failures += 1;
+      retryAt = Date.now() + Math.min(60_000 * 2 ** (failures - 1), 15 * 60_000);
+      store.updateSync({ online: true, error: failure.message });
+    }
   } finally {
     running = false;
     store.updateSync({ syncing: false });
