@@ -113,8 +113,8 @@ new session won't know it, so record it here in the same turn.
 - **Round 11 answered by the client and built (2026-12-18)** on branch
   `order-tags` (made from `fix-lost-login`, which isn't merged into
   `main` yet): order tags (Open questions, "Round 11"; Build notes,
-  "Round 11 build"). No migration change. Not committed, pushed or
-  deployed yet.
+  "Round 11 build"). No migration change. Pushed, PR #8 open
+  (not merged or deployed yet).
 - **Lost login on the iPad (2026-12-16), fixed and deployed the same
   day** (branch `fix-lost-login`): her iPad (Chrome) showed "Not synced:
   This login isn't on the shop's owner list" although her login is on
